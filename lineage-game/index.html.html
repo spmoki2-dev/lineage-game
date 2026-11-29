@@ -1,0 +1,3343 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>《天堂翻牌物語：聖光試練與深淵征途 (核心經濟與頭目版)》</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans TC"', 'sans-serif'],
+          },
+          colors: {
+            obsidian: '#0c0e14',
+            slatecard: '#141824',
+            runegold: '#e0b861',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #07090d;
+      color: #eef2f7;
+      font-family: "Inter", "Noto Sans TC", sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    /* 6輪時辰背景：白晝 / 黑夜 / 血月 */
+    .board-day {
+      background:
+        radial-gradient(circle at 50% 0%, rgba(224, 184, 97, 0.12) 0%, transparent 52%),
+        radial-gradient(circle at 50% 100%, rgba(180, 83, 9, 0.08) 0%, transparent 55%),
+        #0c0e14;
+    }
+
+    .board-night {
+      background:
+        radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.15) 0%, transparent 52%),
+        radial-gradient(circle at 50% 100%, rgba(88, 28, 135, 0.16) 0%, transparent 55%),
+        #090c16;
+    }
+
+    .board-bloodmoon {
+      background:
+        radial-gradient(circle at 50% 4%, rgba(220, 38, 38, 0.28) 0%, transparent 55%),
+        radial-gradient(circle at 50% 100%, rgba(127, 29, 29, 0.24) 0%, transparent 60%),
+        #12070b;
+    }
+
+    .rune-card {
+      background: linear-gradient(160deg, #161b28 0%, #0f131d 100%);
+      border: 1px solid rgba(224, 184, 97, 0.36);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(224, 184, 97, 0.14);
+    }
+
+    .rune-card-gold {
+      background: linear-gradient(160deg, #1c2334 0%, #111623 100%);
+      border: 1.5px solid #e0b861;
+      box-shadow: 0 0 18px rgba(224, 184, 97, 0.22), inset 0 0 10px rgba(224, 184, 97, 0.08);
+    }
+
+    /* 綠水 / 勇水藥效到期閃閃提示框 */
+    @keyframes sparkleReady {
+      0%, 100% {
+        border-color: #facc15;
+        box-shadow: 0 0 8px rgba(250, 204, 21, 0.55), inset 0 0 8px rgba(250, 204, 21, 0.2);
+      }
+      50% {
+        border-color: #fef08a;
+        box-shadow: 0 0 18px rgba(250, 204, 21, 0.95), inset 0 0 14px rgba(250, 204, 21, 0.45);
+      }
+    }
+    .fx-sparkle-ready {
+      animation: sparkleReady 1.05s infinite ease-in-out;
+      background: linear-gradient(160deg, #2d2410 0%, #16130c 100%) !important;
+    }
+
+    /* 3D 翻牌容器 (3x3 網格專用) */
+    .flip-perspective {
+      perspective: 900px;
+    }
+
+    .flip-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+
+    .flip-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .flip-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 0.75rem;
+      overflow: hidden;
+    }
+
+    .flip-back {
+      background:
+        repeating-linear-gradient(45deg, rgba(224, 184, 97, 0.05) 0px, rgba(224, 184, 97, 0.05) 4px, transparent 4px, transparent 10px),
+        linear-gradient(160deg, #1b2233 0%, #0e131c 100%);
+      border: 1.5px solid rgba(224, 184, 97, 0.45);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55), inset 0 0 10px rgba(224, 184, 97, 0.1);
+    }
+
+    .flip-front-monster {
+      transform: rotateY(180deg);
+      background: linear-gradient(165deg, #26141c 0%, #120d15 100%);
+      border: 1.5px solid rgba(239, 68, 68, 0.58);
+    }
+
+    .flip-front-berserk {
+      transform: rotateY(180deg);
+      background: linear-gradient(165deg, #1e1338 0%, #0d0a1a 100%);
+      border: 2px solid #38bdf8;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.35);
+    }
+
+    .flip-front-boss {
+      transform: rotateY(180deg);
+      background: linear-gradient(165deg, #3a190c 0%, #190c11 100%);
+      border: 2px solid #f59e0b;
+      box-shadow: 0 0 22px rgba(245, 158, 11, 0.45);
+    }
+
+    .flip-front-event {
+      transform: rotateY(180deg);
+      background: linear-gradient(165deg, #15263a 0%, #0d1522 100%);
+      border: 1.5px solid #38bdf8;
+    }
+
+    .flip-front-chest {
+      transform: rotateY(180deg);
+      background: linear-gradient(165deg, #292112 0%, #15120b 100%);
+      border: 1.5px solid #e0b861;
+    }
+
+    /* 斬擊斜線閃光特效 */
+    .slash-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 20;
+      background:
+        linear-gradient(
+          135deg,
+          transparent 42%,
+          rgba(255, 255, 255, 0.95) 48%,
+          rgba(253, 224, 71, 0.98) 50%,
+          rgba(255, 255, 255, 0.95) 52%,
+          transparent 58%
+        );
+    }
+
+    @keyframes slashFlash {
+      0% { opacity: 1; transform: scale(0.75) translate(-18%, -18%); }
+      45% { opacity: 1; transform: scale(1.1) translate(0%, 0%); }
+      100% { opacity: 0; transform: scale(1.22) translate(16%, 16%); }
+    }
+    .fx-slash-flash {
+      animation: slashFlash 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes hitPulse {
+      0%, 100% { transform: scale(1) rotateY(180deg); }
+      30% { transform: scale(0.92) rotateY(180deg); }
+    }
+    .fx-hit {
+      animation: hitPulse 0.22s ease-out;
+    }
+
+    /* 玩家受傷全螢幕紅光暗角 */
+    #hurt-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 90;
+      opacity: 0;
+      box-shadow: inset 0 0 60px 22px rgba(220, 38, 38, 0.85);
+      background: radial-gradient(circle at 50% 50%, transparent 55%, rgba(185, 28, 28, 0.3) 100%);
+    }
+    @keyframes hurtVignetteFlash {
+      0% { opacity: 0.95; }
+      40% { opacity: 0.65; }
+      100% { opacity: 0; }
+    }
+    .fx-hurt-vignette {
+      animation: hurtVignetteFlash 0.36s ease-out forwards;
+    }
+
+    @keyframes hudHurtShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-5px); border-color: #ef4444; }
+      50% { transform: translateX(5px); border-color: #f87171; }
+      80% { transform: translateX(-3px); }
+    }
+    .fx-hud-hurt {
+      animation: hudHurtShake 0.32s ease-out;
+    }
+
+    @keyframes enchantGold {
+      0% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.9); border-color: #fef08a; }
+      45% { box-shadow: 0 0 28px 8px rgba(250, 204, 21, 0.5); }
+      100% { box-shadow: 0 0 18px rgba(224, 184, 97, 0.22); border-color: #e0b861; }
+    }
+    .fx-enchant-gold {
+      animation: enchantGold 0.45s ease-out;
+    }
+
+    @keyframes shatterShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); border-color: #ef4444; box-shadow: 0 0 28px rgba(239, 68, 68, 0.8); }
+      50% { transform: translateX(7px); }
+      80% { transform: translateX(-4px); }
+    }
+    .fx-shatter {
+      animation: shatterShake 0.45s ease-out;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0) scale(0.95); }
+      45% { opacity: 1; transform: translateY(-20px) scale(1.05); }
+      100% { opacity: 0; transform: translateY(-44px) scale(1); }
+    }
+    .float-num {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      font-weight: 900;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+      animation: floatUp 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="flex justify-center min-h-[100dvh]">
+
+  <!-- 玩家受傷邊緣紅光遮罩 -->
+  <div id="hurt-vignette"></div>
+
+  <!-- 手機置中牌桌主容器 -->
+  <div id="game-shell" class="w-full max-w-[480px] min-h-[100dvh] board-day border-x border-runegold/30 flex flex-col justify-between p-2 gap-1.5 relative shadow-2xl transition-colors duration-500">
+
+    <!-- ==================== 1. 頂部 HUD：時辰循環 + 章節進度 + 資源庫存 + 人物三圍 ==================== -->
+    <header id="top-hud" class="rune-card rounded-2xl p-2 space-y-1.5 transition-colors">
+      <!-- 第一列：6輪時辰 + 章節強度 + 音效 + 城鎮據點按鈕 -->
+      <div class="flex items-center justify-between gap-1.5">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <div id="ui-time-badge" class="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-runegold/60 text-amber-300 font-black text-xs flex items-center gap-1 shrink-0">
+            <span id="ui-time-icon">☀️</span>
+            <span id="ui-time-label">白晝 · 第1輪</span>
+          </div>
+          <span id="ui-mob-scale-badge" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-rose-300 truncate">
+            一階怪 100%
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-sfx" onclick="toggleSfx()" class="w-7 h-7 rounded-xl bg-slate-900 border border-slate-700 text-xs flex items-center justify-center text-amber-300 active:scale-95" title="音效開關">
+            🔊
+          </button>
+          <button id="btn-open-town" onclick="handleTownButtonClick('market')" class="relative px-2.5 py-1 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-600 text-slate-950 font-black text-xs shadow-lg active:scale-95 transition flex items-center gap-1">
+            <span id="btn-town-icon">🏰</span>
+            <span id="btn-town-label">城鎮據點</span>
+            <span id="ui-town-lv-tag" class="px-1 py-0.2 rounded bg-slate-950/80 text-amber-300 text-[9px]">Lv.1</span>
+            <span id="town-notify-dot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-slatecard animate-ping"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 第二列：章節進度條 (0% -> 25%巡邏王 -> 60%精英王 -> 100%終關王) -->
+      <div class="space-y-0.5 pt-1 border-t border-slate-800/80">
+        <div class="flex justify-between items-center text-[10px] font-black">
+          <span id="ui-chapter-title" class="text-amber-300 truncate">第1章 · 一階征途 (25%巡邏 / 60%精英 / 100%終關)</span>
+          <span id="ui-chapter-pct" class="text-amber-200 font-mono shrink-0">0%</span>
+        </div>
+        <div class="relative w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+          <div id="ui-chapter-bar" class="h-full bg-gradient-to-r from-amber-500 via-orange-400 to-rose-500 transition-all duration-200" style="width: 0%"></div>
+          <div class="absolute top-0 bottom-0 left-[25%] w-[1.5px] bg-white/60" title="25% 巡邏頭目"></div>
+          <div class="absolute top-0 bottom-0 left-[60%] w-[1.5px] bg-white/60" title="60% 中期精英頭目"></div>
+        </div>
+      </div>
+
+      <!-- 第三列：完整資源列 (金幣 / 鐵 / 木 / 結晶 / 普武捲 / 祝武捲 / 護符卷 / 經驗果實) -->
+      <div class="grid grid-cols-4 gap-1 pt-1 border-t border-slate-800/80 text-[10px] font-black text-center">
+        <div class="bg-slate-950/90 border border-amber-500/30 rounded-lg py-0.5 px-1 text-amber-400 truncate" title="金幣">
+          🪙<span id="ui-gold">200</span>
+        </div>
+        <div class="bg-slate-950/90 border border-slate-700 rounded-lg py-0.5 px-1 text-slate-200 truncate" title="鐵礦 / 原木 / 魔力結晶">
+          ⛏️<span id="ui-iron">3</span> 🪵<span id="ui-wood">3</span> 💠<span id="ui-crystal">0</span>
+        </div>
+        <div class="bg-slate-950/90 border border-cyan-500/30 rounded-lg py-0.5 px-1 text-cyan-300 truncate" title="普通武捲 (最高+7) / 祝福武捲 (+7~+10專用)">
+          📜<span id="ui-wscrolls">16</span> ✨<span id="ui-bscrolls">0</span>
+        </div>
+        <div class="bg-slate-950/90 border border-purple-500/30 rounded-lg py-0.5 px-1 text-purple-300 truncate" title="護符強化卷 / 寵物經驗果實">
+          🧿<span id="ui-amuscrolls">0</span> 🍎<span id="ui-fruits">0</span>
+        </div>
+      </div>
+
+      <!-- 第四列：極簡人物「三圍」總覽 (❤️ 生命 HP / ⚔️ 攻擊 ATK / 🛡️ 防禦 DEF) -->
+      <div class="grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-800/80">
+        <div id="hud-hp-card" class="bg-slate-950/90 border border-rose-500/30 rounded-xl px-2 py-1 transition-colors">
+          <div class="flex justify-between items-center text-[10px] font-black mb-0.5">
+            <span class="text-rose-400">❤️ 生命</span>
+            <span id="stat-hp-text" class="text-white font-mono">450/450</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden">
+            <div id="stat-hp-bar" class="h-full bg-gradient-to-r from-rose-600 to-red-400 transition-all duration-200" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <div class="bg-slate-950/90 border border-amber-500/30 rounded-xl px-2 py-1 flex flex-col justify-center text-center">
+          <span class="text-[9px] font-bold text-amber-300/85">⚔️ 攻擊 <span id="stat-atk-mult-tag" class="text-emerald-300"></span></span>
+          <span id="stat-atk-val" class="text-xs font-black text-amber-400 leading-tight">30</span>
+        </div>
+
+        <div class="bg-slate-950/90 border border-sky-500/30 rounded-xl px-2 py-1 flex flex-col justify-center text-center">
+          <span class="text-[9px] font-bold text-sky-300/85">🛡️ 防禦 (DEF)</span>
+          <span id="stat-def-val" class="text-xs font-black text-sky-400 leading-tight">5</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== 2. 戰術警示橫幅 + 武器衝裝 + 階級藥水 + F5~F8 騎士奧義 ==================== -->
+    <section class="space-y-1.5">
+      <!-- ⚠️ 終關首戰預警橫幅 (進度達 100% 且首戰未完成時醒目顯示) -->
+      <div id="banner-final-boss-warning" class="hidden w-full py-1.5 px-2.5 rounded-xl bg-gradient-to-r from-rose-950 via-red-900/90 to-rose-950 border-2 border-rose-400 text-rose-100 font-black text-[11px] shadow-lg animate-pulse flex items-center justify-between gap-1">
+        <span>⚠️ 危機接近：章節終關首戰（不可撤退）</span>
+        <span class="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[9px] shrink-0">首戰通關 1.5× 獎勵</span>
+      </div>
+
+      <!-- 武器主牌 (7欄) + 雙階段強化面板 (5欄) -->
+      <div class="grid grid-cols-12 gap-1.5 items-stretch">
+        <div id="weapon-card" class="col-span-7 rune-card-gold rounded-2xl p-2 flex flex-col justify-between transition-all">
+          <div>
+            <div class="flex items-center justify-between gap-1 mb-0.5">
+              <span id="wp-tier-badge" class="text-[10px] font-black px-1.5 py-0.2 rounded bg-amber-500/20 border border-runegold/50 text-amber-300">
+                一階武器
+              </span>
+              <span id="wp-enhance-text" class="text-lg font-black text-amber-400 leading-none">
+                +0
+              </span>
+            </div>
+
+            <h1 id="wp-name" class="text-sm font-black text-slate-100 truncate">大馬士革刀</h1>
+            <div class="text-[10px] text-slate-300 mt-0.5 flex items-center justify-between">
+              <span>武器基攻：<strong id="wp-atk-contrib" class="text-amber-300">30</strong></span>
+              <span onclick="handleTownButtonClick('market')" class="text-sky-300 font-bold cursor-pointer hover:underline truncate max-w-[115px]">
+                🛡️ <span id="ui-armor-name">破舊麻衣</span>
+              </span>
+            </div>
+
+            <!-- +10 且通關本階 100% 終關王後出現的「⬆️ 進階鍛造」按鈕 -->
+            <button id="btn-advance-weapon" onclick="advanceWeaponTier()" class="hidden w-full mt-1 py-1 px-2 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500 text-slate-950 font-black text-[10px] shadow-lg active:scale-95 transition flex items-center justify-center gap-1">
+              <span>⬆️</span>
+              <span id="btn-advance-text">進階鍛造至二階！</span>
+            </button>
+          </div>
+
+          <!-- 試練護符被動總覽膠囊 (Lv.1 ~ Lv.12) -->
+          <div onclick="handleTownButtonClick('amulets')" class="mt-1 pt-1 border-t border-slate-800/80 cursor-pointer">
+            <div class="flex items-center justify-between text-[9px] text-purple-300 font-bold mb-0.5">
+              <span>🧿 試練護符 (<span id="ui-amulet-unlocked-count">0/5</span>)</span>
+              <span class="text-slate-400">強化/工坊 ➔</span>
+            </div>
+            <div id="ui-amulet-mini-pills" class="flex flex-wrap gap-1"></div>
+          </div>
+        </div>
+
+        <!-- 右側 (5欄)：雙階段強化 (+0~+7 普通武捲 / +7~+10 專用祝福武捲) -->
+        <div id="enchant-panel" class="col-span-5 rune-card rounded-2xl p-2 flex flex-col justify-between text-center transition-colors">
+          <div>
+            <div class="flex items-center justify-between text-[10px] font-black">
+              <span id="enh-mode-title" class="text-cyan-300">📜 普通武捲</span>
+              <span id="enh-rate-badge" class="text-emerald-400">100%</span>
+            </div>
+            <div id="enh-desc-text" class="text-[9px] text-slate-300 mt-0.5 leading-tight">
+              0~5 安定 · 最高至 +7
+            </div>
+          </div>
+
+          <div class="space-y-1 mt-1">
+            <div id="enh-owned-sub" class="text-[9px] font-bold text-slate-400">
+              持有普通武捲：16
+            </div>
+            <button id="btn-do-enchant" onclick="enchantWeapon()" class="w-full py-1.5 px-1 rounded-xl bg-gradient-to-b from-amber-400 to-yellow-600 text-slate-950 font-black text-xs shadow-md active:scale-95 transition">
+              <span id="btn-enh-label">衝 +1</span>
+              <span id="btn-enh-cost" class="block text-[8px] font-extrabold text-slate-900">耗 1 張普通武捲</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5 瓶階級解鎖藥水帶 (紅水75% / 綠水到期閃框 / 橙水50% / 勇水到期閃框 / 白水35%) -->
+      <div class="grid grid-cols-5 gap-1">
+        <button id="btn-pot-red" onclick="drinkPotion('red')" class="relative rune-card rounded-xl py-1 px-1 text-center active:scale-95 transition">
+          <div class="text-[9px] font-black text-rose-300 leading-tight">🧪紅水</div>
+          <div id="pot-red-sub" class="text-[8px] text-slate-400 leading-none">22%血</div>
+          <div id="pot-red-num" class="text-[11px] font-black text-white mt-0.5">3</div>
+        </button>
+
+        <button id="btn-pot-green" onclick="drinkPotion('green')" class="relative rune-card rounded-xl py-1 px-1 text-center active:scale-95 transition">
+          <div class="text-[9px] font-black text-emerald-300 leading-tight">🟢綠水</div>
+          <div id="pot-green-sub" class="text-[8px] text-slate-400 leading-none">🔒二階</div>
+          <div id="pot-green-num" class="text-[11px] font-black text-white mt-0.5">0</div>
+        </button>
+
+        <button id="btn-pot-orange" onclick="drinkPotion('orange')" class="relative rune-card rounded-xl py-1 px-1 text-center active:scale-95 transition">
+          <div class="text-[9px] font-black text-amber-300 leading-tight">🧪橙水</div>
+          <div id="pot-orange-sub" class="text-[8px] text-slate-400 leading-none">🔒三階</div>
+          <div id="pot-orange-num" class="text-[11px] font-black text-white mt-0.5">0</div>
+        </button>
+
+        <button id="btn-pot-brave" onclick="drinkPotion('brave')" class="relative rune-card rounded-xl py-1 px-1 text-center active:scale-95 transition">
+          <div class="text-[9px] font-black text-purple-300 leading-tight">🟣勇水</div>
+          <div id="pot-brave-sub" class="text-[8px] text-slate-400 leading-none">🔒四階</div>
+          <div id="pot-brave-num" class="text-[11px] font-black text-white mt-0.5">0</div>
+        </button>
+
+        <button id="btn-pot-white" onclick="drinkPotion('white')" class="relative rune-card rounded-xl py-1 px-1 text-center active:scale-95 transition">
+          <div class="text-[9px] font-black text-cyan-200 leading-tight">🧪白水</div>
+          <div id="pot-white-sub" class="text-[8px] text-slate-400 leading-none">🔒五階</div>
+          <div id="pot-white-num" class="text-[11px] font-black text-white mt-0.5">0</div>
+        </button>
+      </div>
+
+      <!-- 騎士四大主動奧義快捷列 (F5 ~ F8 · 通關一至四階守關王順次解鎖) -->
+      <div class="rune-card rounded-xl p-1.5">
+        <div class="flex items-center justify-between text-[10px] font-black mb-1">
+          <span class="text-cyan-300">✨ 聖光與騎士奧義 (F5~F8 · 通關一至四階終關解鎖)</span>
+          <span id="ui-active-skill-status" class="text-amber-300 truncate max-w-[165px]">日常連點 · 頭目見招拆招</span>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1">
+          <button id="btn-skill-holy" onclick="castSkill('holy')" class="rounded-xl border p-1 text-center transition active:scale-95 flex flex-col items-center justify-between min-h-[46px]">
+            <div class="flex items-center justify-between w-full text-[9px] font-black">
+              <span class="text-slate-400">F5</span>
+              <span id="cd-skill-holy" class="text-yellow-300">一階終關</span>
+            </div>
+            <div class="text-[10px] font-black leading-tight">✝️ 神聖武器</div>
+            <div class="text-[8px] text-slate-400 leading-none">破95%免疫+260%</div>
+          </button>
+
+          <button id="btn-skill-counter" onclick="castSkill('counter')" class="rounded-xl border p-1 text-center transition active:scale-95 flex flex-col items-center justify-between min-h-[46px]">
+            <div class="flex items-center justify-between w-full text-[9px] font-black">
+              <span class="text-slate-400">F6</span>
+              <span id="cd-skill-counter" class="text-amber-300">二階終關</span>
+            </div>
+            <div class="text-[10px] font-black leading-tight">⚔️ 反擊屏障</div>
+            <div class="text-[8px] text-slate-400 leading-none">閃避+1.5攻反傷</div>
+          </button>
+
+          <button id="btn-skill-guard" onclick="castSkill('guard')" class="rounded-xl border p-1 text-center transition active:scale-95 flex flex-col items-center justify-between min-h-[46px]">
+            <div class="flex items-center justify-between w-full text-[9px] font-black">
+              <span class="text-slate-400">F7</span>
+              <span id="cd-skill-guard" class="text-purple-300">三階終關</span>
+            </div>
+            <div class="text-[10px] font-black leading-tight">🛡️ 增幅防禦</div>
+            <div class="text-[8px] text-slate-400 leading-none">3回減傷45%</div>
+          </button>
+
+          <button id="btn-skill-stun" onclick="castSkill('stun')" class="rounded-xl border p-1 text-center transition active:scale-95 flex flex-col items-center justify-between min-h-[46px]">
+            <div class="flex items-center justify-between w-full text-[9px] font-black">
+              <span class="text-slate-400">F8</span>
+              <span id="cd-skill-stun" class="text-cyan-300">四階終關</span>
+            </div>
+            <div class="text-[10px] font-black leading-tight">⚡ 衝擊之暈</div>
+            <div class="text-[8px] text-slate-400 leading-none">暈2回+清蓄力</div>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. 下半區：3x3 九宮格翻牌地下城 + 撤退自動批量補貨 (+15回/+5增) ==================== -->
+    <section class="flex-1 flex flex-col justify-between rune-card rounded-2xl p-2 gap-1.5">
+      <!-- 控制列：重新召喚頭目 + 撤退自動補貨開關 + 🏃 撤退重整 -->
+      <div class="flex items-center justify-between gap-1 flex-wrap">
+        <div class="flex items-center gap-1.5">
+          <label class="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-950/90 border border-slate-700 text-[10px] font-black text-emerald-300 cursor-pointer select-none">
+            <input id="chk-auto-restock" type="checkbox" onchange="toggleAutoRestock(this.checked)" class="accent-emerald-400 w-3.5 h-3.5 rounded" />
+            <span>自動補貨 (+15回/+5增)</span>
+          </label>
+        </div>
+
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="btn-summon-boss" onclick="summonDeferredBoss()" class="hidden px-2 py-1 rounded-lg bg-gradient-to-r from-amber-500 to-rose-600 text-white font-black text-[10px] shadow-md animate-pulse active:scale-95 transition">
+            ⚔️ 挑戰階段頭目
+          </button>
+          <button id="btn-retreat" onclick="retreatAndReshuffle()" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-300 font-black text-[10px] active:scale-95 transition">
+            <span id="btn-retreat-text">🏃 撤退重整 (20G)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3x3 九宮格翻牌盤面 -->
+      <div id="cards-grid" class="grid grid-cols-3 gap-1.5 flex-1 min-h-[330px]">
+        <!-- JS 動態渲染 9 張卡牌 -->
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ==================== 4. 🏰 城鎮據點彈窗 (黑市滿防與藥水 / 試練護符與工坊) ==================== -->
+  <div id="modal-town" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-3">
+    <div class="w-full max-w-[480px] bg-[#111622] border-t-2 sm:border-2 border-runegold rounded-t-3xl sm:rounded-2xl p-4 shadow-2xl max-h-[92dvh] overflow-y-auto no-scrollbar">
+
+      <!-- 頂部資源與關閉 -->
+      <div class="flex items-center justify-between gap-1.5 pb-2.5 mb-3 border-b border-slate-800">
+        <div class="min-w-0">
+          <h2 class="text-base font-black text-amber-300">🏰 說話之島・城鎮據點</h2>
+          <p class="text-[10px] text-slate-300 mt-0.5 truncate">
+            🪙<strong id="town-gold" class="text-amber-400">200</strong> ·
+            ⛏️鐵<strong id="town-iron" class="text-slate-200">3</strong> ·
+            🪵木<strong id="town-wood" class="text-amber-200">3</strong> ·
+            💠晶<strong id="town-crystal" class="text-indigo-300">0</strong> ·
+            📜普捲<strong id="town-wscroll" class="text-cyan-300">16</strong> ·
+            🧿符卷<strong id="town-amuscroll" class="text-purple-300">0</strong>
+          </p>
+        </div>
+
+        <button onclick="closeTownModal()" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-400 hover:text-white font-bold text-sm shrink-0">✕</button>
+      </div>
+
+      <!-- 城鎮等級升級卡片 (嚴格鎖定 town.level <= weapon.tier) -->
+      <div class="bg-gradient-to-r from-amber-950/50 via-slate-900 to-slate-900 border border-amber-500/40 rounded-xl p-2.5 mb-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span id="town-lv-badge" class="px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-black text-xs shrink-0">城鎮 Lv.1</span>
+              <span id="town-unlock-summary" class="text-xs font-extrabold text-amber-200 truncate">一階鍛造 · 粗糙布衣 / 精製皮甲</span>
+            </div>
+            <p id="town-next-desc" class="text-[10px] text-slate-300 mt-1 leading-snug">
+              城鎮等級不可超過目前武器階級 (一階武器上限 Lv.1)
+            </p>
+          </div>
+
+          <button id="btn-upgrade-town" onclick="upgradeTownLevel()" class="shrink-0 px-2.5 py-2 rounded-xl bg-gradient-to-b from-emerald-400 to-teal-600 text-slate-950 font-black text-xs shadow-md active:scale-95 transition text-center">
+            <div id="btn-town-up-title">升級 Lv.2</div>
+            <div id="btn-town-up-cost" class="text-[9px] font-extrabold text-slate-900 mt-0.5 leading-tight">需二階武器</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- 兩大分頁切換 -->
+      <div class="grid grid-cols-2 gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800 mb-3">
+        <button onclick="switchTownTab('market')" id="town-tab-market" class="py-2 rounded-lg text-xs font-black transition">
+          ⚔️ 黑市滿防防具與補給
+        </button>
+        <button onclick="switchTownTab('amulets')" id="town-tab-amulets" class="py-2 rounded-lg text-xs font-black transition">
+          🧿 試練護符與工坊合成
+        </button>
+      </div>
+
+      <!-- ==================== 分頁 1：黑市滿防防具與藥水卷軸補給 ==================== -->
+      <div id="town-view-market" class="space-y-3">
+        <div class="bg-slate-950/90 border border-sky-500/35 rounded-xl p-2.5 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-[10px] font-bold text-sky-300">目前穿戴防具 (出廠即滿防 · 買下永久生效)</div>
+            <div id="mkt-cur-armor-title" class="text-sm font-black text-white mt-0.5">破舊麻衣</div>
+            <div id="mkt-cur-armor-stats" class="text-[10px] text-slate-400 mt-0.5">總防禦 5 · 生命上限 450</div>
+          </div>
+          <span class="px-2 py-1 rounded-lg bg-sky-500/20 border border-sky-400/50 text-sky-200 font-black text-[10px]">
+            ✨ 免強化滿防
+          </span>
+        </div>
+
+        <div>
+          <div class="text-xs font-black text-sky-300 mb-1.5">🏪 黑市防具貨架 (需對應城鎮等級解鎖)</div>
+          <div id="mkt-armor-shelf" class="space-y-1.5"></div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-black text-amber-300">🧪 藥水與強化卷補給 (每章前5張祝武捲85折)</span>
+          </div>
+          <div id="mkt-supply-grid" class="grid grid-cols-2 gap-1.5"></div>
+        </div>
+
+        <!-- 煉金素材保底兌換 -->
+        <div class="bg-indigo-950/30 border border-indigo-500/40 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-black text-indigo-300">💠 煉金素材兌換 (保底合成魔力結晶)</span>
+            <span class="text-[10px] text-slate-400">持有結晶：<strong id="mkt-crystal-count" class="text-indigo-200">0</strong></span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 text-[10px] font-black">
+            <button onclick="exchangeCrystal('gold')" class="py-1.5 px-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-amber-500/40 text-amber-300 active:scale-95 transition">
+              🪙 <span id="mkt-crystal-gold-cost">140</span>G ➔ 💠 1 結晶
+            </button>
+            <button onclick="exchangeCrystal('mats')" class="py-1.5 px-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-cyan-500/40 text-cyan-200 active:scale-95 transition">
+              ⛏️4鐵+🪵4木 ➔ 💠 1 結晶
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 分頁 2：試練護符 (Lv.7~12失敗倒退1級) & 工坊純材料合成 ==================== -->
+      <div id="town-view-amulets" class="hidden space-y-2.5">
+        <!-- 工坊純材料合成區 (普通武捲可當萬用物資，自動保留最後 15 張) -->
+        <div class="bg-gradient-to-r from-purple-950/60 to-slate-900 border border-purple-400/50 rounded-xl p-2.5 space-y-2">
+          <div class="text-[10px] font-bold text-cyan-200 bg-cyan-950/50 border border-cyan-500/30 rounded-lg px-2 py-1">
+            📜 萬用物資規則：材料不足時自動以【普通武捲】1:1 補齊（強制保留最後 15 張，目前可代用：<strong id="workshop-usable-wscrolls" class="text-amber-300">1</strong> 張）
+          </div>
+
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-black text-purple-200">
+                🧿 合成護符強化卷 <span id="workshop-amu-cap-tag" class="text-[10px] text-amber-300">(本章限額 0/10)</span>
+              </div>
+              <div class="text-[10px] text-slate-300 mt-0.5">
+                配方：<strong class="text-white">⛏️6鐵 + 🪵6木 + 💠3結晶</strong> (持有 <strong id="amu-scroll-num" class="text-purple-300">0</strong> 張)
+              </div>
+            </div>
+            <button id="btn-craft-amulet-scroll" onclick="craftAmuletScroll()" class="shrink-0 px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs shadow active:scale-95 transition">
+              合成 +1 卷
+            </button>
+          </div>
+
+          <div class="pt-2 border-t border-purple-500/30 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-black text-amber-200">
+                🍎 兌換寵物經驗果實 (+250 EXP · 不限次數)
+              </div>
+              <div class="text-[10px] text-slate-300 mt-0.5">
+                配方：<strong class="text-white">⛏️15鐵 + 🪵15木 + 💠15結晶</strong> (庫存 <strong id="workshop-fruit-held" class="text-amber-300">0</strong> 顆)
+              </div>
+            </div>
+            <button onclick="craftPetExpFruit()" class="shrink-0 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow active:scale-95 transition">
+              兌換 +1 顆
+            </button>
+          </div>
+        </div>
+
+        <!-- 5 件試練護符列表 (Lv.7~12 升級失敗時倒退 1 級) -->
+        <div id="town-amulets-list" class="space-y-2"></div>
+
+        <!-- 五職業 15 級試練進度總覽 -->
+        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5">
+          <div class="text-xs font-black text-cyan-300 mb-1.5">📜 《天堂1》五職業 15 級試練進度 (每階開放一項)</div>
+          <div id="town-trials-status" class="space-y-1 text-[10px]"></div>
+        </div>
+      </div>
+
+      <!-- 底部存檔重置區 -->
+      <div class="mt-3 pt-2.5 border-t border-slate-800 flex justify-between items-center text-[10px] text-slate-500">
+        <span>進度已自動儲存於本機瀏覽器</span>
+        <button id="btn-reset-save" onclick="handleResetSaveClick()" class="px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-rose-400 font-bold transition">
+          🗑️ 重置存檔
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ==================== 5. 輕量提示 Toast 容器 ==================== -->
+  <div id="toast-box" class="fixed top-16 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-1.5 pointer-events-none w-full max-w-[440px] px-4"></div>
+
+  <!-- ==================== JavaScript 核心遊戲邏輯 ==================== -->
+  <script>
+    /**
+     * ============================================================================
+     * 1. Web Audio API 音效合成器
+     * ============================================================================
+     */
+    const SFX = {
+      enabled: true,
+      ctx: null,
+      play(type) {
+        if (!this.enabled) return;
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (!this.ctx) return;
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          if (type === 'flip') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(340, now);
+            osc.frequency.exponentialRampToValueAtTime(640, now + 0.08);
+            gain.gain.setValueAtTime(0.09, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.09);
+            osc.start(now); osc.stop(now + 0.09);
+          } else if (type === 'hit') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(245, now);
+            osc.frequency.exponentialRampToValueAtTime(85, now + 0.11);
+            gain.gain.setValueAtTime(0.13, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+            osc.start(now); osc.stop(now + 0.12);
+          } else if (type === 'hurt') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(145, now);
+            osc.frequency.exponentialRampToValueAtTime(52, now + 0.16);
+            gain.gain.setValueAtTime(0.16, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+            osc.start(now); osc.stop(now + 0.18);
+          } else if (type === 'holy') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(587.33, now);
+            osc.frequency.exponentialRampToValueAtTime(1174.66, now + 0.22);
+            gain.gain.setValueAtTime(0.16, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+            osc.start(now); osc.stop(now + 0.25);
+          } else if (type === 'stun' || type === 'preemptive') {
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(780, now);
+            osc.frequency.exponentialRampToValueAtTime(190, now + 0.24);
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+            osc.start(now); osc.stop(now + 0.25);
+          } else if (type === 'counter') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.exponentialRampToValueAtTime(980, now + 0.14);
+            osc.frequency.exponentialRampToValueAtTime(220, now + 0.26);
+            gain.gain.setValueAtTime(0.17, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
+            osc.start(now); osc.stop(now + 0.28);
+          } else if (type === 'heal') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(440, now);
+            osc.frequency.exponentialRampToValueAtTime(880, now + 0.2);
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+            osc.start(now); osc.stop(now + 0.22);
+          } else if (type === 'enchant' || type === 'success') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(523.25, now);
+            osc.frequency.setValueAtTime(659.25, now + 0.06);
+            osc.frequency.setValueAtTime(783.99, now + 0.12);
+            osc.frequency.setValueAtTime(1046.5, now + 0.18);
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.38);
+            osc.start(now); osc.stop(now + 0.38);
+          } else if (type === 'shatter') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(185, now);
+            osc.frequency.exponentialRampToValueAtTime(46, now + 0.35);
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.37);
+            osc.start(now); osc.stop(now + 0.37);
+          } else if (type === 'miracle') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(420, now);
+            osc.frequency.exponentialRampToValueAtTime(860, now + 0.24);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.26);
+            osc.start(now); osc.stop(now + 0.26);
+          }
+        } catch (e) {}
+      }
+    };
+
+    function toggleSfx() {
+      SFX.enabled = !SFX.enabled;
+      document.getElementById('btn-sfx').textContent = SFX.enabled ? '🔊' : '🔇';
+    }
+
+    /**
+     * ============================================================================
+     * 2. 核心資料庫：五階武器、頭目數值、滿防防具、單一試練與護符
+     * ============================================================================
+     */
+    const SAVE_KEY = 'lineage_core_economy_boss_step1_v1';
+
+    const WEAPON_TIERS = {
+      1: {
+        label: '一階', name: '大馬士革刀', baseAtk: 30,
+        baseMobGold: 42, baseMobHp: 110, baseMobAtk: 21, baseMobDef: 5,
+        finalBoss: { name: '巴風特 (一階終關)', icon: '🐐', hp: 660, atk: 46, def: 13, regen: 35, gold: 340 }
+      },
+      2: {
+        label: '二階', name: '瑟魯基之劍', baseAtk: 70,
+        baseMobGold: 92, baseMobHp: 270, baseMobAtk: 46, baseMobDef: 14,
+        finalBoss: { name: '思克巴女王 (二階終關)', icon: '🦇', hp: 1800, atk: 108, def: 32, regen: 90, gold: 800 }
+      },
+      3: {
+        label: '三階', name: '奧里哈魯根短劍', baseAtk: 155,
+        baseMobGold: 195, baseMobHp: 660, baseMobAtk: 102, baseMobDef: 34,
+        finalBoss: { name: '死亡騎士 (三階終關)', icon: '☠️', hp: 4500, atk: 228, def: 72, regen: 200, gold: 1850 }
+      },
+      4: {
+        label: '四階', name: '死亡騎士烈炎之劍', baseAtk: 320,
+        baseMobGold: 410, baseMobHp: 1540, baseMobAtk: 210, baseMobDef: 70,
+        finalBoss: { name: '惡魔巴列斯 (四階終關)', icon: '😈', hp: 9600, atk: 410, def: 145, regen: 380, gold: 4000 }
+      },
+      5: {
+        label: '五階', name: '真·冥皇執行劍', baseAtk: 640,
+        baseMobGold: 860, baseMobHp: 3400, baseMobAtk: 400, baseMobDef: 135,
+        finalBoss: { name: '闇龍吉爾塔斯 (深淵終關)', icon: '🐉', hp: 18000, atk: 660, def: 270, regen: 600, gold: 8600 }
+      }
+    };
+
+    const ARMOR_CATALOG = [
+      { id: 0, name: '破舊麻衣',         baseDef: 5,   bonusHp: 0,    costGold: 0,    reqTown: 1 },
+      { id: 1, name: '粗糙布衣',         baseDef: 11,  bonusHp: 95,   costGold: 90,   reqTown: 1 },
+      { id: 2, name: '精製皮甲',         baseDef: 24,  bonusHp: 210,  costGold: 260,  reqTown: 1 },
+      { id: 3, name: '精靈鏈甲',         baseDef: 50,  bonusHp: 450,  costGold: 720,  reqTown: 2 },
+      { id: 4, name: '鋼鐵板金甲',       baseDef: 102, bonusHp: 920,  costGold: 1850, reqTown: 3 },
+      { id: 5, name: '死亡騎士盔甲',     baseDef: 200, bonusHp: 1850, costGold: 4200, reqTown: 4 },
+      { id: 6, name: '真·冥皇執行戰甲',  baseDef: 380, bonusHp: 3500, costGold: 8800, reqTown: 5 }
+    ];
+
+    const TOWN_UPGRADE_RULES = {
+      1: {
+        summary: '一階鍛造 · 粗糙布衣 / 精製皮甲',
+        nextDesc: '升級 Lv.2 解鎖：二階武器鍛造、精靈鏈甲 (需先鍛造二階武器)',
+        reqGold: 240, reqIron: 4, reqWood: 4, reqCrystal: 1,
+        costLabel: '240G·4鐵·4木·1晶'
+      },
+      2: {
+        summary: '二階鍛造 · 精靈鏈甲',
+        nextDesc: '升級 Lv.3 解鎖：三階武器鍛造、鋼鐵板金甲 (需先鍛造三階武器)',
+        reqGold: 650, reqIron: 8, reqWood: 8, reqCrystal: 3,
+        costLabel: '650G·8鐵·8木·3晶'
+      },
+      3: {
+        summary: '三階鍛造 · 鋼鐵板金甲',
+        nextDesc: '升級 Lv.4 解鎖：四階武器鍛造、死亡騎士盔甲 (需先鍛造四階武器)',
+        reqGold: 1650, reqIron: 14, reqWood: 14, reqCrystal: 6,
+        costLabel: '1650G·14鐵·14木·6晶'
+      },
+      4: {
+        summary: '四階鍛造 · 死亡騎士盔甲',
+        nextDesc: '升級 Lv.5 解鎖：五階終極神兵鍛造、真·冥皇執行戰甲 (需先鍛造五階武器)',
+        reqGold: 3600, reqIron: 22, reqWood: 22, reqCrystal: 10,
+        costLabel: '3600G·22鐵·22木·10晶'
+      },
+      5: {
+        summary: '城鎮繁榮已達最高 Lv.5',
+        nextDesc: '所有城鎮設施已全部解鎖！打怪素材請於工坊合成護符強化卷與寵物果實',
+        reqGold: 0, reqIron: 0, reqWood: 0, reqCrystal: 0,
+        costLabel: '已滿級'
+      }
+    };
+
+    const CLASS_TRIALS = [
+      {
+        id: 'royal',
+        npc: '👑 王族試練（傑羅）',
+        amuletId: 'red_cloak',
+        rewardLabel: '🧣 紅色斗篷 (+3.5%攻/級)',
+        exactWeaponTier: 1,
+        tokenKey: 'tok_royal',
+        tokenName: '妖魔搜索狀',
+        reqTokens: 6,
+        reqGold: 140,
+        reqCrystal: 0,
+        desc: '【一階專屬試練】收集 6 份【妖魔搜索狀】與 140G，解鎖王族傳承護符【紅色斗篷】！',
+        costHint: '6搜索狀 + 140G'
+      },
+      {
+        id: 'knight',
+        npc: '⚔️ 騎士試練（瑞奇）',
+        amuletId: 'knight_hood',
+        rewardLabel: '🪖 騎士頭巾 (+5%防/級)',
+        exactWeaponTier: 2,
+        tokenKey: 'tok_knight',
+        tokenName: '黑騎士誓約書',
+        reqTokens: 6,
+        reqGold: 320,
+        reqCrystal: 1,
+        desc: '【二階專屬試練】收集 6 份【黑騎士誓約書】、320G 與 1 結晶，解鎖騎士傳承護符【騎士頭巾】！',
+        costHint: '6誓約書 + 320G + 1晶'
+      },
+      {
+        id: 'mage',
+        npc: '🔮 法師試練（吉姆）',
+        amuletId: 'mana_staff',
+        rewardLabel: '🪄 瑪那魔杖 (+6%血/級)',
+        exactWeaponTier: 3,
+        tokenKey: 'tok_mage',
+        tokenName: '食屍鬼之牙',
+        reqTokens: 8,
+        reqGold: 680,
+        reqCrystal: 2,
+        desc: '【三階專屬試練】收集 8 顆【食屍鬼之牙】、680G 與 2 結晶，解鎖法師傳承護符【瑪那魔杖】！',
+        costHint: '8鬼牙 + 680G + 2晶'
+      },
+      {
+        id: 'elf',
+        npc: '🏹 妖精試練（歐斯）',
+        amuletId: 'elf_helm',
+        rewardLabel: '🌿 精靈頭盔 (+3.5%連擊/級)',
+        exactWeaponTier: 4,
+        tokenKey: 'tok_elf',
+        tokenName: '遠古精靈魔法書',
+        reqTokens: 9,
+        reqGold: 1350,
+        reqCrystal: 4,
+        desc: '【四階專屬試練】收集 9 本【遠古精靈魔法書】、1350G 與 4 結晶，解鎖妖精傳承護符【精靈敏捷頭盔】！',
+        costHint: '9魔法書 + 1350G + 4晶'
+      },
+      {
+        id: 'darkelf',
+        npc: '🗡️ 黑妖試練（康）',
+        amuletId: 'shadow_mask',
+        rewardLabel: '🎭 影子面具 (+5%首領傷/級)',
+        exactWeaponTier: 5,
+        tokenKey: 'tok_darkelf',
+        tokenName: '沉默洞穴秘密文件',
+        reqTokens: 9,
+        reqGold: 2600,
+        reqCrystal: 6,
+        desc: '【五階專屬試練】收集 9 份【沉默洞穴秘密文件】、2600G 與 6 結晶，解鎖黑妖傳承護符【影子面具】！',
+        costHint: '9秘密文件 + 2600G + 6晶'
+      }
+    ];
+
+    const AMULET_CATALOG = [
+      {
+        id: 'red_cloak',
+        name: '紅色斗篷 (王族威望)',
+        icon: '🧣',
+        trialHint: '完成一階【👑 王族試練（傑羅）】解鎖',
+        perLvText: '總攻擊力 +3.5%、金幣與材料掉落 +6% / 級'
+      },
+      {
+        id: 'knight_hood',
+        name: '騎士頭巾 (堅韌守護)',
+        icon: '🪖',
+        trialHint: '完成二階【⚔️ 騎士試練（瑞奇）】解鎖',
+        perLvText: '總防禦力 +5%、固定減傷 +3 / 級'
+      },
+      {
+        id: 'mana_staff',
+        name: '瑪那魔杖 (魔力泉湧)',
+        icon: '🪄',
+        trialHint: '完成三階【🔮 法師試練（吉姆）】解鎖',
+        perLvText: '最大生命 +6%、藥水回復效果 +4% / 級'
+      },
+      {
+        id: 'elf_helm',
+        name: '精靈敏捷頭盔 (疾風連射)',
+        icon: '🌿',
+        trialHint: '完成四階【🏹 妖精試練（歐斯）】解鎖',
+        perLvText: '疾風連擊率 +3.5%、連擊傷害 +5% / 級'
+      },
+      {
+        id: 'shadow_mask',
+        name: '影子面具 (暗影弒神)',
+        icon: '🎭',
+        trialHint: '完成五階【🗡️ 黑妖試練（康）】解鎖',
+        perLvText: '爆擊率 +2.5%、爆擊傷害 +8%、對首領增傷 +5% / 級'
+      }
+    ];
+
+    // 護符 Lv.7~12 升級成功率 (Lv.1~6 為 100%，升至 7/8/9/10/11/12 級為 90% / 85% / 80% / 75% / 70% / 65%)
+    function getAmuletUpgradeSuccessRate(targetLevel) {
+      const rateMap = {
+        7: 90,
+        8: 85,
+        9: 80,
+        10: 75,
+        11: 70,
+        12: 65
+      };
+      return rateMap[targetLevel] || 100;
+    }
+
+    const POTION_DEFS = {
+      red:    { key: 'red',    kind: 'heal', name: '🧪 治癒藥水(紅水)', shortName: '🧪紅水', reqTier: 1, cost: 95,   dropRate: 0.05, subText: '22%血',   desc: '恢復 22% 最大生命 (一階開放)' },
+      green:  { key: 'green',  kind: 'buff', name: '🟢 加速藥水(綠水)', shortName: '🟢綠水', reqTier: 2, cost: 280,  dropRate: 0.04, subText: '×1.33攻', desc: '5回合攻擊力 ×1.33 (二階開放)' },
+      orange: { key: 'orange', kind: 'heal', name: '🧪 強力藥水(橙水)', shortName: '🧪橙水', reqTier: 3, cost: 680,  dropRate: 0.03, subText: '45%血',   desc: '恢復 45% 最大生命 (三階開放)' },
+      brave:  { key: 'brave',  kind: 'buff', name: '🟣 勇敢藥水(勇水)', shortName: '🟣勇水', reqTier: 4, cost: 1850, dropRate: 0.00, subText: '疊×1.77', desc: '5回合攻擊力 ×1.33，與綠水疊加 ×1.77 (四階開放)' },
+      white:  { key: 'white',  kind: 'heal', name: '🧪 終極藥水(白水)', shortName: '🧪白水', reqTier: 5, cost: 3600, dropRate: 0.00, subText: '80%血',   desc: '恢復 80% 最大生命 (五階開放)' }
+    };
+
+    function randomInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    /**
+     * ============================================================================
+     * 3. 遊戲狀態初始化與 localStorage 自動存檔
+     * ============================================================================
+     */
+    function createDefaultState() {
+      return {
+        round: 1,                  // 6輪時辰循環: 1-3 白晝, 4-5 黑夜, 6 血月
+        hp: 450,
+        gold: 200,
+        weaponScrolls: 16,         // 普通武捲 (最高+7；工坊萬用補齊時強制保留最後15張)
+        blessedScrolls: 0,         // 祝福武捲 (+7~+10專用)
+        amuletScrolls: 0,
+        petExpFruits: 0,           // 🍎 寵物經驗果實 (+250 EXP，由工坊15鐵+15木+15晶兌換)
+
+        // 章節進度與頭目首戰狀態
+        chapterProgress: 0,
+        milestonesCleared: {
+          25: false,
+          60: false,
+          100: false
+        },
+        pendingMilestone: null,    // null | 25 | 60 | 100
+        bossRetreated: false,
+        finalBossFirstAttemptFailed: { 1: false, 2: false, 3: false, 4: false, 5: false }, // 終關首戰是否曾失敗/撤退
+        tier5Clears: 0,
+
+        // 每章節計數器 (進階下一章或開啟新一輪第五章時重置)
+        chapterBlessedBought: 0,   // 本章已購買祝福武捲數量 (前 5 張享 85 折)
+        chapterAmuletCrafted: 0,   // 本章已合成護符強化卷數量 (上限 10 張)
+
+        // 撤退自動補貨開關 (開啟時每次撤退固定加購 +15 回復藥水 / +5 增益藥水)
+        autoRestockOnRetreat: false,
+
+        mats: {
+          iron: 3,
+          wood: 3,
+          crystal: 0
+        },
+
+        town: {
+          level: 1
+        },
+
+        weapon: {
+          tier: 1,
+          name: '大馬士革刀',
+          baseAtk: 30,
+          enhance: 0,
+          pityBonus: 0
+        },
+
+        armorId: 0,
+
+        potions: {
+          red: 3,
+          green: 0,
+          orange: 0,
+          brave: 0,
+          white: 0
+        },
+        hasteTurns: 0,
+        braveTurns: 0,
+        greenExpiredAlert: false,
+        braveExpiredAlert: false,
+
+        skills: {
+          holy:    { unlocked: false, cd: 0, maxCd: 5 },
+          counter: { unlocked: false, cd: 0, maxCd: 4 },
+          guard:   { unlocked: false, cd: 0, maxCd: 6 },
+          stun:    { unlocked: false, cd: 0, maxCd: 6 }
+        },
+        holyTurns: 0,
+        counterActive: false,
+        guardTurns: 0,
+
+        trials: {
+          activeId: null,
+          completed: {},
+          tokens: {
+            tok_royal: 0,
+            tok_knight: 0,
+            tok_mage: 0,
+            tok_elf: 0,
+            tok_darkelf: 0
+          }
+        },
+
+        amulets: {
+          red_cloak: 0,
+          knight_hood: 0,
+          mana_staff: 0,
+          elf_helm: 0,
+          shadow_mask: 0
+        },
+
+        cards: [],                 // 3x3 = 9 張卡牌
+        dealing: false,
+        townTab: 'market'
+      };
+    }
+
+    let state = createDefaultState();
+    let resetConfirmTimer = null;
+    let resetConfirmArmed = false;
+
+    function saveGame() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function loadGame() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const def = createDefaultState();
+          state = {
+            ...def,
+            ...parsed,
+            milestonesCleared: { ...def.milestonesCleared, ...(parsed.milestonesCleared || {}) },
+            finalBossFirstAttemptFailed: { ...def.finalBossFirstAttemptFailed, ...(parsed.finalBossFirstAttemptFailed || {}) },
+            mats: { ...def.mats, ...(parsed.mats || {}) },
+            town: { ...def.town, ...(parsed.town || {}) },
+            weapon: { ...def.weapon, ...(parsed.weapon || {}) },
+            potions: { ...def.potions, ...(parsed.potions || {}) },
+            skills: {
+              holy:    { ...def.skills.holy,    ...((parsed.skills && parsed.skills.holy) || {}) },
+              counter: { ...def.skills.counter, ...((parsed.skills && parsed.skills.counter) || {}) },
+              guard:   { ...def.skills.guard,   ...((parsed.skills && parsed.skills.guard) || {}) },
+              stun:    { ...def.skills.stun,    ...((parsed.skills && parsed.skills.stun) || {}) }
+            },
+            trials: {
+              ...def.trials,
+              ...(parsed.trials || {}),
+              tokens: { ...def.trials.tokens, ...((parsed.trials && parsed.trials.tokens) || {}) }
+            },
+            amulets: { ...def.amulets, ...(parsed.amulets || {}) }
+          };
+          if (state.town.level > state.weapon.tier) {
+            state.town.level = state.weapon.tier;
+          }
+          state.dealing = false;
+        }
+      } catch (e) {}
+    }
+
+    function handleResetSaveClick() {
+      const btn = document.getElementById('btn-reset-save');
+      if (!resetConfirmArmed) {
+        resetConfirmArmed = true;
+        btn.textContent = '⚠️ 再點確認重置';
+        btn.className = 'px-2.5 py-1 rounded bg-rose-600 text-white font-black transition';
+        clearTimeout(resetConfirmTimer);
+        resetConfirmTimer = setTimeout(() => {
+          resetConfirmArmed = false;
+          if (btn) {
+            btn.textContent = '🗑️ 重置存檔';
+            btn.className = 'px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-rose-400 font-bold transition';
+          }
+        }, 3000);
+        return;
+      }
+
+      clearTimeout(resetConfirmTimer);
+      resetConfirmArmed = false;
+      localStorage.removeItem(SAVE_KEY);
+      state = createDefaultState();
+      dealNewRound(false);
+      saveGame();
+      closeTownModal();
+      renderAll();
+      showToast('🗑️ 已重置遊戲進度，開啟全新征途！', 'info');
+    }
+
+    /**
+     * ============================================================================
+     * 4. 戰鬥視覺特效 (斬擊閃光 & 玩家受傷紅光暗角)
+     * ============================================================================
+     */
+    function spawnPositionedFloat(text, color, targetEl = null, offsetX = 0, offsetY = 0) {
+      const el = document.createElement('div');
+      el.className = 'float-num text-xs';
+      el.style.color = color;
+
+      if (targetEl && typeof targetEl.getBoundingClientRect === 'function') {
+        const rect = targetEl.getBoundingClientRect();
+        el.style.left = `${Math.max(12, Math.min(window.innerWidth - 150, rect.left + rect.width * 0.2 + offsetX))}px`;
+        el.style.top = `${Math.max(24, rect.top + rect.height * 0.25 + offsetY)}px`;
+      } else {
+        el.style.left = `calc(50% - 75px + ${offsetX}px)`;
+        el.style.top = `calc(35% + ${offsetY}px)`;
+      }
+
+      el.textContent = text;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 1050);
+    }
+
+    function triggerMonsterHitEffect(cardIdx, damageText, color = '#f87171', isCrit = false) {
+      const frontEl = document.getElementById(`card-front-${cardIdx}`);
+      if (frontEl) {
+        frontEl.classList.remove('fx-hit');
+        void frontEl.offsetWidth;
+        frontEl.classList.add('fx-hit');
+
+        const slashEl = frontEl.querySelector('.slash-overlay');
+        if (slashEl) {
+          slashEl.classList.remove('fx-slash-flash');
+          void slashEl.offsetWidth;
+          slashEl.classList.add('fx-slash-flash');
+        }
+      }
+      spawnPositionedFloat(damageText, isCrit ? '#facc15' : color, frontEl, 0, -4);
+    }
+
+    function triggerPlayerHurtEffect(damageAmt, labelPrefix = '💔') {
+      SFX.play('hurt');
+      const vigEl = document.getElementById('hurt-vignette');
+      if (vigEl) {
+        vigEl.classList.remove('fx-hurt-vignette');
+        void vigEl.offsetWidth;
+        vigEl.classList.add('fx-hurt-vignette');
+      }
+      const hudEl = document.getElementById('top-hud');
+      if (hudEl) {
+        hudEl.classList.remove('fx-hud-hurt');
+        void hudEl.offsetWidth;
+        hudEl.classList.add('fx-hud-hurt');
+      }
+      spawnPositionedFloat(`${labelPrefix} -${damageAmt} HP`, '#fb7185', document.getElementById('hud-hp-card'), 10, 10);
+    }
+
+    /**
+     * ============================================================================
+     * 5. 時辰循環 (1-3 白晝, 4-5 黑夜, 6 血月)、人物三圍與藥水系統
+     * ============================================================================
+     */
+    function getTimeCycleInfo() {
+      const step = ((state.round - 1) % 6) + 1;
+      if (step <= 3) {
+        return { icon: '☀️', label: `白晝 · 第${state.round}輪`, isNight: false, isBloodMoon: false };
+      } else if (step <= 5) {
+        return { icon: '🌙', label: `黑夜 · 第${state.round}輪`, isNight: true, isBloodMoon: false };
+      } else {
+        return { icon: '🩸', label: `血月 · 第${state.round}輪`, isNight: true, isBloodMoon: true };
+      }
+    }
+
+    function getInTierMobScale() {
+      const loopMult = state.weapon.tier === 5 ? (1 + state.tier5Clears * 0.15) : 1.0;
+      return Number(((1 + (state.chapterProgress / 100) * 0.35) * loopMult).toFixed(2));
+    }
+
+    function calcPlayerThreeStats() {
+      const w = state.weapon;
+      const armDef = ARMOR_CATALOG[state.armorId] || ARMOR_CATALOG[0];
+      const am = state.amulets;
+
+      const perWepEnh = Math.round(w.baseAtk * 0.16) + w.tier * 4;
+      const overSixAtk = w.enhance > 6 ? (w.enhance - 6) * (w.tier * 8) : 0;
+      const rawAtk = w.baseAtk + w.enhance * perWepEnh + overSixAtk;
+      const cloakAtkMult = 1 + (am.red_cloak || 0) * 0.035;
+
+      let potionAtkMult = 1.0;
+      if (state.hasteTurns > 0) potionAtkMult *= 1.33;
+      if (state.braveTurns > 0) potionAtkMult *= 1.33; // 乘法疊加 ×1.77
+
+      const atk = Math.round(rawAtk * cloakAtkMult * potionAtkMult);
+
+      const rawDef = armDef.baseDef;
+      const knightMult = 1 + (am.knight_hood || 0) * 0.05;
+      const def = Math.round(rawDef * knightMult);
+      const flatDmgReduce = (am.knight_hood || 0) * 3;
+
+      const baseMaxHp = 450 + (w.tier - 1) * 180 + armDef.bonusHp;
+      const mageMult = 1 + (am.mana_staff || 0) * 0.06;
+      const maxHp = Math.round(baseMaxHp * mageMult);
+
+      const healPowerMult = 1 + (am.mana_staff || 0) * 0.04;
+      const lootMult = 1 + (am.red_cloak || 0) * 0.06;
+      const doubleHitRate = (am.elf_helm || 0) * 3.5;
+      const doubleHitDmgMult = 1.45 + (am.elf_helm || 0) * 0.05;
+      const critRate = 5 + (am.shadow_mask || 0) * 2.5;
+      const critDmgMult = 1.50 + (am.shadow_mask || 0) * 0.08;
+      const bossDmgMult = 1 + (am.shadow_mask || 0) * 0.05;
+
+      return {
+        atk, def, maxHp, rawAtk, rawDef, armDef, potionAtkMult,
+        flatDmgReduce, healPowerMult, lootMult,
+        doubleHitRate, doubleHitDmgMult, critRate, critDmgMult, bossDmgMult
+      };
+    }
+
+    function getPotionHealAmount(type) {
+      const stats = calcPlayerThreeStats();
+      const ratioMap = { red: 0.22, orange: 0.45, white: 0.80 };
+      return Math.round(stats.maxHp * (ratioMap[type] || 0.22) * stats.healPowerMult);
+    }
+
+    function drinkPotion(type) {
+      const pDef = POTION_DEFS[type];
+      if (!pDef) return;
+      if (state.weapon.tier < pDef.reqTier) {
+        showToast(`【${pDef.name}】需達到${WEAPON_TIERS[pDef.reqTier].label}武器才解鎖使用！`, 'warn');
+        return;
+      }
+      if ((state.potions[type] || 0) <= 0) {
+        showToast(`${pDef.shortName}已用完！請前往【🏰 城鎮據點】購買或開啟撤退自動補貨`, 'warn');
+        return;
+      }
+
+      const stats = calcPlayerThreeStats();
+
+      if (pDef.kind === 'heal') {
+        if (state.hp >= stats.maxHp) {
+          showToast('目前生命值已滿，無需飲用回復藥水！', 'info');
+          return;
+        }
+        state.potions[type] -= 1;
+        const before = state.hp;
+        state.hp = Math.min(stats.maxHp, state.hp + getPotionHealAmount(type));
+        SFX.play('heal');
+        spawnPositionedFloat(`🧪 +${state.hp - before} HP`, '#34d399', document.getElementById('hud-hp-card'), 0, 10);
+      } else if (type === 'green') {
+        state.potions.green -= 1;
+        state.hasteTurns = 5;
+        state.greenExpiredAlert = false;
+        SFX.play('miracle');
+        const totalMult = state.braveTurns > 0 ? '×1.77' : '×1.33';
+        spawnPositionedFloat(`🟢 加速藥水啟動！攻擊 ${totalMult} (5回)`, '#34d399');
+        showToast(`🟢 飲用加速藥水！接下來 5 回合攻擊力 ${totalMult}！`, 'success');
+      } else if (type === 'brave') {
+        state.potions.brave -= 1;
+        state.braveTurns = 5;
+        state.braveExpiredAlert = false;
+        SFX.play('miracle');
+        const totalMult = state.hasteTurns > 0 ? '×1.77' : '×1.33';
+        spawnPositionedFloat(`🟣 勇敢藥水啟動！攻擊 ${totalMult} (5回)`, '#c084fc');
+        showToast(`🟣 飲用勇敢藥水！接下來 5 回合攻擊力 ${totalMult}！`, 'purple');
+      }
+
+      saveGame();
+      renderAll();
+    }
+
+    /**
+     * ============================================================================
+     * 6. 雙階段武器強化 (+0~+7 普通武捲 / +7~+10 專用祝福武捲)
+     * ============================================================================
+     */
+    function getNormalPlusSevenRate() {
+      return Math.min(95, 45 + state.weapon.pityBonus);
+    }
+
+    function getBlessedEnchantRate(curEnhance) {
+      if (curEnhance === 7) return 45;
+      if (curEnhance === 8) return 40;
+      if (curEnhance === 9) return 35;
+      return 35;
+    }
+
+    function enchantWeapon() {
+      const w = state.weapon;
+      if (w.enhance >= 10) {
+        showToast('武器已達 +10 巔峰！通關本階 100% 終關王後可進行「⬆️ 進階鍛造」', 'info');
+        return;
+      }
+
+      const cur = w.enhance;
+      const cardEl = document.getElementById('weapon-card');
+      cardEl.classList.remove('fx-enchant-gold', 'fx-shatter');
+      void cardEl.offsetWidth;
+
+      if (cur < 7) {
+        if (state.weaponScrolls <= 0) {
+          showToast('普通武捲不足！打怪或前往城鎮據點購買普通武捲', 'warn');
+          return;
+        }
+        state.weaponScrolls -= 1;
+
+        if (cur < 6) {
+          w.enhance += 1;
+          SFX.play('enchant');
+          cardEl.classList.add('fx-enchant-gold');
+          spawnPositionedFloat(`✨ +${w.enhance} ${w.name}`, '#facc15', cardEl, 0, 10);
+          if (w.enhance === 7) {
+            showToast('📜 普通武捲已達最高上限 +7！接下來請改用【✨ 祝福武捲】衝刺 +8~+10！', 'info');
+          }
+        } else {
+          const rate = getNormalPlusSevenRate();
+          if (Math.random() * 100 < rate) {
+            w.enhance = 7;
+            w.pityBonus = 0;
+            SFX.play('enchant');
+            cardEl.classList.add('fx-enchant-gold');
+            spawnPositionedFloat(`🔥 突破 +7！切換祝福武捲模式`, '#facc15', cardEl, 0, 10);
+            showToast('🔥 成功衝上 +7！普通武捲已達上限，接下來由【✨ 祝福武捲】接手衝刺 +8~+10！', 'success');
+          } else {
+            w.pityBonus += 5;
+            SFX.play('flip');
+            spawnPositionedFloat(`💨 失敗維持 +6 (下回+5%保底)`, '#94a3b8', cardEl, 0, 10);
+            showToast(`強化失敗維持 +6，保底成功率 +5% (目前 ${getNormalPlusSevenRate()}%)`, 'info');
+          }
+        }
+      } else {
+        if (state.blessedScrolls <= 0) {
+          showToast('✨ 祝福武捲不足！+7 以上專用強化卷，請前往【🏰 城鎮據點】購買或擊敗頭目獲取！', 'warn');
+          return;
+        }
+        state.blessedScrolls -= 1;
+        const rate = getBlessedEnchantRate(cur);
+
+        if (Math.random() * 100 < rate) {
+          const jump = randomInt(1, 2);
+          const before = w.enhance;
+          w.enhance = Math.min(10, before + jump);
+          const actualGain = w.enhance - before;
+          w.pityBonus = 0;
+
+          SFX.play('enchant');
+          cardEl.classList.add('fx-enchant-gold');
+          spawnPositionedFloat(`✨ 祝福跳級 +${actualGain} ➔ +${w.enhance}！`, '#fde047', cardEl, 0, 10);
+          showToast(
+            w.enhance === 10
+              ? `👑 祝福神力爆發 (+${actualGain})！傳說神兵 +10【${w.name}】誕生！`
+              : `✨ 祝福強化成功！隨機跳升 +${actualGain} 級，晉升至 +${w.enhance}！`,
+            'success'
+          );
+        } else {
+          w.enhance = 5;
+          w.pityBonus = 0;
+          SFX.play('shatter');
+          cardEl.classList.add('fx-shatter');
+          spawnPositionedFloat(`⬇️ 祝福強化失敗！退回 +5`, '#ef4444', cardEl, 0, 10);
+          showToast('⬇️ 祝福強化失敗魔力反噬，武器強化度退回 +5！', 'danger');
+        }
+      }
+
+      saveGame();
+      renderAll();
+    }
+
+    function advanceWeaponTier() {
+      const w = state.weapon;
+      if (w.enhance < 10 || w.tier >= 5) return;
+      if (!state.milestonesCleared[100]) {
+        showToast('需先擊敗本階 100% 終關大頭目才可進階鍛造！', 'warn');
+        return;
+      }
+
+      const nextTier = w.tier + 1;
+      const nextDef = WEAPON_TIERS[nextTier];
+      state.weapon = {
+        tier: nextTier,
+        name: nextDef.name,
+        baseAtk: nextDef.baseAtk,
+        enhance: 0,
+        pityBonus: 0
+      };
+
+      // 重置新章節進度、首5張祝福武捲85折優惠、以及本章護符卷合成限額 (10張)
+      state.chapterProgress = 0;
+      state.milestonesCleared = { 25: false, 60: false, 100: false };
+      state.pendingMilestone = null;
+      state.bossRetreated = false;
+      state.chapterBlessedBought = 0;
+      state.chapterAmuletCrafted = 0;
+
+      const stats = calcPlayerThreeStats();
+      state.hp = Math.min(stats.maxHp, state.hp + 260);
+
+      SFX.play('enchant');
+      spawnPositionedFloat(`⬆️ 進階【${nextDef.label}·${nextDef.name}】！`, '#34d399', document.getElementById('weapon-card'), 0, 10);
+      showToast(`🎉 進階【${nextDef.label}·${nextDef.name}】！本章首5張祝福武捲85折與工坊限額已重置！`, 'success');
+      dealNewRound(false);
+    }
+
+    /**
+     * ============================================================================
+     * 7. 3x3 九宮格牌桌生成、頭目首戰規則與撤退固定批量補貨 (+15回/+5增)
+     * ============================================================================
+     */
+    function getAvailableTrialsForCurrentTier() {
+      const wTier = state.weapon.tier;
+      return CLASS_TRIALS.filter(t => !state.trials.completed[t.id] && t.exactWeaponTier === wTier);
+    }
+
+    function makeMilestoneBossObject(tier, milestonePct) {
+      const tDef = WEAPON_TIERS[tier] || WEAPON_TIERS[1];
+      const fb = tDef.finalBoss;
+
+      const patrolNames = {
+        1: { name: '妖魔巡邏隊長', icon: '👺' },
+        2: { name: '沙漠巨蟻先鋒', icon: '🐜' },
+        3: { name: '冰原雪怪統領', icon: '🦍' },
+        4: { name: '火焰飛龍斥候', icon: '🦎' },
+        5: { name: '深淵混沌騎士', icon: '🗡️' }
+      };
+      const midNames = {
+        1: { name: '克特精英護衛', icon: '⚔️' },
+        2: { name: '巨大兵蟻后',   icon: '🦂' },
+        3: { name: '冰之女王',     icon: '❄️' },
+        4: { name: '不死鳥分身',   icon: '🔥' },
+        5: { name: '傲慢塔死神',   icon: '💀' }
+      };
+
+      const bSpec = milestonePct === 25
+        ? patrolNames[tier]
+        : milestonePct === 60
+          ? midNames[tier]
+          : { name: fb.name, icon: fb.icon };
+
+      const ratio = milestonePct === 25
+        ? { hp: 0.56, atk: 0.65, def: 0.65, regen: 0.50, gold: 0.45, label: '25% 巡邏王' }
+        : milestonePct === 60
+          ? { hp: 0.78, atk: 0.82, def: 0.82, regen: 0.75, gold: 0.70, label: '60% 精英王' }
+          : { hp: 1.00, atk: 1.00, def: 1.00, regen: 1.00, gold: 1.00, label: '100% 終關王' };
+
+      const loopScale = (tier === 5 && state.tier5Clears > 0)
+        ? (1 + state.tier5Clears * 0.15)
+        : 1.0;
+
+      const isEligibleFirstTry = milestonePct === 100 && !state.finalBossFirstAttemptFailed[tier];
+
+      return {
+        kind: 'monster',
+        isBoss: true,
+        isUndead: tier === 3 || tier === 5,
+        isBerserkUndead: false,
+        tier,
+        milestonePct,
+        milestoneLabel: ratio.label,
+        isFirstTryEligible: isEligibleFirstTry,
+        name: bSpec.name,
+        icon: bSpec.icon,
+        hp: Math.round(fb.hp * ratio.hp * loopScale),
+        maxHp: Math.round(fb.hp * ratio.hp * loopScale),
+        atk: Math.round(fb.atk * ratio.atk * loopScale),
+        def: Math.round(fb.def * ratio.def * loopScale),
+        regen: Math.round(fb.regen * ratio.regen * loopScale),
+        gold: Math.round(fb.gold * ratio.gold * loopScale),
+        phase: 1,
+        phase2Triggered: false,
+        hasPreemptive: tier >= 3,
+        firstStrikeDone: false,
+        combatStarted: false,
+        stunTurns: 0,
+        chargeProgress: 0,
+        chargeMax: 3
+      };
+    }
+
+    function makeNormalMonsterObject(tier, allowBerserkUndead = false) {
+      const tDef = WEAPON_TIERS[tier] || WEAPON_TIERS[1];
+      const scale = getInTierMobScale();
+      const tc = getTimeCycleInfo();
+
+      if (allowBerserkUndead && tier >= 2 && tc.isNight && Math.random() < 0.34) {
+        const berserkNames = [
+          { name: '爆走骷髏死神', icon: '💀' },
+          { name: '狂暴食屍鬼王', icon: '🧟' },
+          { name: '深淵怨靈騎士', icon: '👻' }
+        ];
+        const pickedB = berserkNames[Math.floor(Math.random() * berserkNames.length)];
+        return {
+          kind: 'monster',
+          isBoss: false,
+          isUndead: true,
+          isBerserkUndead: true,
+          tier,
+          name: pickedB.name,
+          icon: pickedB.icon,
+          hp: Math.round(tDef.baseMobHp * 1.45 * scale),
+          maxHp: Math.round(tDef.baseMobHp * 1.45 * scale),
+          atk: Math.round(tDef.baseMobAtk * 1.25 * scale),
+          def: Math.round(tDef.baseMobDef * 1.2 * scale),
+          gold: Math.round(tDef.baseMobGold * 1.45 * scale),
+          tokenDrop: null
+        };
+      }
+
+      const normalPools = {
+        1: [
+          { name: '妖魔搜索兵', icon: '👺', token: 'tok_royal', isUndead: false },
+          { name: '森林妖魔',   icon: '🧌', token: 'tok_royal', isUndead: false },
+          { name: '荒野狼人',   icon: '🐺', token: 'tok_royal', isUndead: false }
+        ],
+        2: [
+          { name: '黑騎士斥候', icon: '⚔️', token: 'tok_knight', isUndead: false },
+          { name: '黑騎士巡邏', icon: '🛡️', token: 'tok_knight', isUndead: false },
+          { name: '荒原骷髏兵', icon: '💀', token: 'tok_knight', isUndead: true }
+        ],
+        3: [
+          { name: '腐敗食屍鬼', icon: '🧟', token: 'tok_mage', isUndead: true },
+          { name: '怨靈食屍鬼', icon: '👻', token: 'tok_mage', isUndead: true },
+          { name: '黑魔法學徒', icon: '🧙', token: 'tok_mage', isUndead: false }
+        ],
+        4: [
+          { name: '妖魔密使',   icon: '🕵️', token: 'tok_elf', isUndead: false },
+          { name: '火焰魔戰士', icon: '🔥', token: 'tok_elf', isUndead: false },
+          { name: '地獄骷髏衛', icon: '☠️', token: 'tok_elf', isUndead: true }
+        ],
+        5: [
+          { name: '沉默洞穴刺客', icon: '🥷', token: 'tok_darkelf', isUndead: false },
+          { name: '魔族親衛兵',   icon: '👿', token: 'tok_darkelf', isUndead: false },
+          { name: '冥界骨龍衛',   icon: '🐉', token: 'tok_darkelf', isUndead: true }
+        ]
+      };
+
+      const pool = normalPools[tier] || normalPools[1];
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      const curTierTrials = getAvailableTrialsForCurrentTier();
+      const tokenDrop = curTierTrials.length > 0 ? curTierTrials[0].tokenKey : null;
+
+      return {
+        kind: 'monster',
+        isBoss: false,
+        isUndead: picked.isUndead || tc.isNight,
+        isBerserkUndead: false,
+        tier,
+        name: picked.name,
+        icon: picked.icon,
+        hp: Math.round(tDef.baseMobHp * scale),
+        maxHp: Math.round(tDef.baseMobHp * scale),
+        atk: Math.round(tDef.baseMobAtk * scale),
+        def: Math.round(tDef.baseMobDef * scale),
+        gold: Math.round(tDef.baseMobGold * scale),
+        tokenDrop
+      };
+    }
+
+    function makeChestObject(tier) {
+      const tDef = WEAPON_TIERS[tier] || WEAPON_TIERS[1];
+      return {
+        kind: 'chest',
+        tier,
+        name: '封印古寶箱',
+        icon: '📦',
+        gold: Math.round(tDef.baseMobGold * 1.4)
+      };
+    }
+
+    function tryCreateCurrentTierTrialCard() {
+      const avail = getAvailableTrialsForCurrentTier();
+      if (avail.length === 0) return null;
+      const chosen = avail[0];
+      return {
+        kind: 'event',
+        trialId: chosen.id,
+        npc: chosen.npc,
+        rewardLabel: chosen.rewardLabel,
+        desc: chosen.desc
+      };
+    }
+
+    function getNextUnclearedMilestone() {
+      if (state.chapterProgress >= 25 && !state.milestonesCleared[25]) return 25;
+      if (state.chapterProgress >= 60 && !state.milestonesCleared[60]) return 60;
+      if (state.chapterProgress >= 100 && !state.milestonesCleared[100]) return 100;
+      return null;
+    }
+
+    // 發出 3x3 九宮格牌組 (9 張卡牌)
+    function dealNewRound(advanceRound = true) {
+      if (advanceRound) {
+        state.round += 1;
+      }
+
+      const curTier = state.weapon.tier;
+      const milestone = getNextUnclearedMilestone();
+      state.pendingMilestone = milestone;
+
+      const hasBossOnBoard = (milestone !== null && !state.bossRetreated);
+      const newCards = [];
+      let trialSpawned = false;
+
+      for (let i = 0; i < 9; i++) {
+        // 中央第 5 格 (Index 4)：若達到里程碑且未撤退，配置階段頭目
+        if (i === 4 && hasBossOnBoard) {
+          newCards.push({
+            id: i,
+            flipped: true,
+            resolved: false,
+            data: makeMilestoneBossObject(curTier, milestone)
+          });
+          continue;
+        }
+
+        // 左上第 1 格 (Index 0)：保底已翻開的安全普通怪
+        if (i === 0) {
+          newCards.push({
+            id: i,
+            flipped: true,
+            resolved: false,
+            data: makeNormalMonsterObject(curTier, false)
+          });
+          continue;
+        }
+
+        const roll = Math.random();
+        if (!trialSpawned && roll < 0.22) {
+          const ev = tryCreateCurrentTierTrialCard();
+          if (ev) {
+            trialSpawned = true;
+            newCards.push({ id: i, flipped: false, resolved: false, data: ev });
+            continue;
+          }
+        }
+
+        if (roll < 0.36) {
+          newCards.push({ id: i, flipped: false, resolved: false, data: makeChestObject(curTier) });
+        } else {
+          newCards.push({ id: i, flipped: false, resolved: false, data: makeNormalMonsterObject(curTier, true) });
+        }
+      }
+
+      state.cards = newCards;
+      state.dealing = false;
+
+      if (hasBossOnBoard && milestone === 100 && !state.finalBossFirstAttemptFailed[curTier]) {
+        showToast('⚠️ 危機接近：章節終關首戰（不可撤退）！一命通關獎勵 ×1.5 倍！', 'danger');
+      }
+
+      saveGame();
+      renderAll();
+    }
+
+    function isRetreatLockedByFinalBossFirstAttempt() {
+      const activeBossCard = findActiveBossCard();
+      if (!activeBossCard) return false;
+      const boss = activeBossCard.data;
+      return boss.milestonePct === 100 && !state.finalBossFirstAttemptFailed[boss.tier];
+    }
+
+    function toggleAutoRestock(checked) {
+      state.autoRestockOnRetreat = !!checked;
+      saveGame();
+      showToast(
+        state.autoRestockOnRetreat
+          ? '✅ 已開啟撤退自動補貨：每次撤退將自動購買 +15 回復藥水 / +5 增益藥水！'
+          : '已關閉撤退自動補貨',
+        'info'
+      );
+    }
+
+    // 撤退自動批量補貨：每次撤退固定對已解鎖的回復藥水各加購 +15 瓶、增益藥水各加購 +5 瓶
+    function executeRetreatBulkRestock() {
+      if (!state.autoRestockOnRetreat) return '';
+      const wTier = state.weapon.tier;
+      const unlockedPotions = Object.values(POTION_DEFS).filter(p => wTier >= p.reqTier);
+      const summaryParts = [];
+
+      unlockedPotions.forEach(pDef => {
+        const targetBatch = pDef.kind === 'heal' ? 15 : 5;
+        const maxAffordable = Math.floor(state.gold / pDef.cost);
+        const buyCount = Math.min(targetBatch, maxAffordable);
+        if (buyCount > 0) {
+          state.gold -= buyCount * pDef.cost;
+          state.potions[pDef.key] = (state.potions[pDef.key] || 0) + buyCount;
+          summaryParts.push(`${pDef.shortName}+${buyCount}`);
+        }
+      });
+
+      if (summaryParts.length === 0) {
+        return '（金幣不足，自動補貨未購入藥水）';
+      }
+      return ` · 🛒自動補貨：${summaryParts.join('、')}`;
+    }
+
+    function retreatAndReshuffle() {
+      if (isRetreatLockedByFinalBossFirstAttempt()) {
+        showToast('🔒 危機接近：章節終關首戰禁止撤退！擊敗或歷戰一次後方可撤退！', 'danger');
+        return;
+      }
+
+      const stats = calcPlayerThreeStats();
+      const activeBoss = findActiveBossCard();
+      const isEmergency = state.hp < stats.maxHp * 0.3;
+      const cost = isEmergency ? 0 : (state.gold >= 20 ? 20 : 0);
+
+      state.gold -= cost;
+      state.counterActive = false;
+      state.guardTurns = 0;
+
+      if (activeBoss || state.pendingMilestone !== null) {
+        state.bossRetreated = true;
+      }
+
+      const restockMsg = executeRetreatBulkRestock();
+      SFX.play('flip');
+      showToast(`🏃 撤退重整牌桌！${restockMsg}`, 'info');
+      dealNewRound(false);
+    }
+
+    function summonDeferredBoss() {
+      const milestone = getNextUnclearedMilestone();
+      if (milestone === null) return;
+
+      state.bossRetreated = false;
+      const bossData = makeMilestoneBossObject(state.weapon.tier, milestone);
+      state.cards[4] = {
+        id: 4,
+        flipped: true,
+        resolved: false,
+        data: bossData
+      };
+
+      SFX.play('stun');
+      showToast(`⚔️ 重新迎戰【${bossData.name}】！${bossData.hasPreemptive ? '小心首回合先制攻擊！' : ''}`, 'danger');
+      saveGame();
+      renderAll();
+    }
+
+    function handleTownButtonClick(tab = 'market') {
+      const activeBossCard = findActiveBossCard();
+      if (activeBossCard && activeBossCard.data.combatStarted) {
+        showToast('🔒 頭目戰中，城鎮據點已封鎖！無法中途回城買水！', 'danger');
+        return;
+      }
+      openTownModal(tab);
+    }
+
+    /**
+     * ============================================================================
+     * 8. 主動技能 (F5~F8)、頭目首戰 1.5x 獎勵與戰鬥結算
+     * ============================================================================
+     */
+    function findActiveBossCard() {
+      return state.cards.find(c => c.flipped && !c.resolved && c.data && c.data.kind === 'monster' && c.data.isBoss);
+    }
+
+    function applyDamageToEnemy(target, rawDamage) {
+      let actualDmg = rawDamage;
+
+      if (target.isBoss) {
+        // 終關王 (milestonePct === 100) 在 50% 血量以下啟動 35% 傷害減免
+        if (target.milestonePct === 100 && target.phase2Triggered) {
+          actualDmg = Math.max(1, Math.round(actualDmg * 0.65));
+        }
+
+        const halfHp = Math.ceil(target.maxHp * 0.5);
+        if (!target.phase2Triggered && (target.hp - actualDmg) <= halfHp) {
+          target.hp = halfHp;
+          target.phase2Triggered = true;
+          target.phase = 2;
+          target.stunTurns = 0;
+
+          const finalDrText = target.milestonePct === 100 ? '並啟動【🛡️ 終關護體減傷 35%】' : '';
+          SFX.play('miracle');
+          showToast(
+            `🔥【${target.name}】50% 血量強制轉階段鎖血！進入二階段狂暴 (攻擊+30%)${finalDrText}！`,
+            'danger'
+          );
+          return actualDmg;
+        }
+      }
+
+      target.hp = Math.max(0, target.hp - actualDmg);
+      return actualDmg;
+    }
+
+    function tickTurnCooldownsAndBuffs() {
+      if (state.skills.holy.cd > 0) state.skills.holy.cd -= 1;
+      if (state.skills.counter.cd > 0) state.skills.counter.cd -= 1;
+      if (state.skills.guard.cd > 0) state.skills.guard.cd -= 1;
+      if (state.skills.stun.cd > 0) state.skills.stun.cd -= 1;
+
+      if (state.holyTurns > 0) state.holyTurns -= 1;
+
+      if (state.hasteTurns > 0) {
+        state.hasteTurns -= 1;
+        if (state.hasteTurns === 0) {
+          state.greenExpiredAlert = true;
+          showToast('✨【🟢 加速藥水(綠水)】藥效已結束，可再次飲用！', 'warn');
+        }
+      }
+
+      if (state.braveTurns > 0) {
+        state.braveTurns -= 1;
+        if (state.braveTurns === 0) {
+          state.braveExpiredAlert = true;
+          showToast('✨【🟣 勇敢藥水(勇水)】藥效已結束，可再次飲用！', 'warn');
+        }
+      }
+    }
+
+    function castSkill(skillKey) {
+      const sk = state.skills[skillKey];
+      if (!sk || !sk.unlocked) {
+        const reqMap = {
+          holy: '通關【一階 100% 終關王·巴風特】解鎖',
+          counter: '通關【二階 100% 終關王·思克巴女王】解鎖',
+          guard: '通關【三階 100% 終關王·死亡騎士】解鎖',
+          stun: '通關【四階 100% 終關王·惡魔巴列斯】解鎖'
+        };
+        showToast(`技能尚未解鎖！需${reqMap[skillKey]}`, 'warn');
+        return;
+      }
+
+      if (sk.cd > 0) {
+        showToast(`技能冷卻中 (還需 ${sk.cd} 回合)`, 'warn');
+        return;
+      }
+
+      const bossCard = findActiveBossCard();
+      if (bossCard) {
+        bossCard.data.combatStarted = true;
+      }
+
+      if (skillKey === 'holy') {
+        sk.cd = sk.maxCd;
+        state.holyTurns = 4;
+        SFX.play('holy');
+        spawnPositionedFloat(`✝️ 神聖武器加持！(4回 · 破95%免疫)`, '#fde047');
+        showToast('✝️ 施放【神聖武器】！打破夜晚暴走不死怪 95% 免疫並造成 +260% 傷害！', 'success');
+        saveGame();
+        renderAll();
+        return;
+      }
+
+      if (skillKey === 'counter') {
+        sk.cd = sk.maxCd;
+        state.counterActive = true;
+        SFX.play('counter');
+        spawnPositionedFloat(`⚔️ 反擊屏障展開！(閃避+1.5攻反彈)`, '#fbbf24');
+        showToast('⚔️ 開啟【反擊屏障】！下次受擊將完全閃避並反彈 (1.5×自身攻擊 + 敵方攻擊)！', 'success');
+        saveGame();
+        renderAll();
+        return;
+      }
+
+      if (skillKey === 'guard') {
+        sk.cd = sk.maxCd;
+        state.guardTurns = 3;
+        SFX.play('miracle');
+        spawnPositionedFloat(`🛡️ 增幅防禦啟動！(3回合減傷45%)`, '#c084fc');
+        showToast('🛡️ 開啟【增幅防禦】！接下來 3 回合承受傷害降低 45%！', 'purple');
+        saveGame();
+        renderAll();
+        return;
+      }
+
+      if (skillKey === 'stun') {
+        const targetCard = bossCard || state.cards.find(c => c.flipped && !c.resolved && c.data && c.data.kind === 'monster');
+        if (!targetCard) {
+          showToast('場上目前沒有已翻開的敵人目標！', 'warn');
+          return;
+        }
+        sk.cd = sk.maxCd;
+        const target = targetCard.data;
+        const idx = state.cards.indexOf(targetCard);
+        target.stunTurns = 2;
+        if (target.isBoss) {
+          target.chargeProgress = 0;
+        }
+        SFX.play('stun');
+        triggerMonsterHitEffect(idx, `⚡ 衝擊之暈！暈眩2回+蓄力歸零！`, '#22d3ee', false);
+        showToast(`⚡【衝擊之暈】命中【${target.name}】！暫停行動 2 回合並重設蓄力攻擊！`, 'success');
+        saveGame();
+        renderAll();
+      }
+    }
+
+    function onCardClick(idx) {
+      const card = state.cards[idx];
+      if (!card || card.resolved) return;
+
+      if (!card.flipped) {
+        card.flipped = true;
+        SFX.play('flip');
+        saveGame();
+        renderAll();
+        return;
+      }
+
+      if (card.data.kind === 'monster') {
+        attackMonsterCard(idx);
+      } else if (card.data.kind === 'chest') {
+        openTreasureChest(idx);
+      }
+    }
+
+    function openTreasureChest(idx) {
+      const card = state.cards[idx];
+      if (!card || card.resolved || card.data.kind !== 'chest') return;
+      card.resolved = true;
+
+      const c = card.data;
+      const stats = calcPlayerThreeStats();
+      const goldGain = Math.round(c.gold * stats.lootMult);
+      const ironGain = randomInt(1, 3);
+      const woodGain = randomInt(1, 3);
+      const crystalGain = Math.random() < 0.55 ? 1 : 0;
+      const scrollGain = Math.random() < 0.5 ? 1 : 0;
+
+      state.gold += goldGain;
+      state.mats.iron += ironGain;
+      state.mats.wood += woodGain;
+      state.mats.crystal += crystalGain;
+      state.weaponScrolls += scrollGain;
+
+      SFX.play('enchant');
+      showToast(
+        `📦 開啟【${c.name}】！獲得 🪙+${goldGain} · ⛏️鐵+${ironGain} 🪵木+${woodGain}${crystalGain ? ' 💠+1' : ''}${scrollGain ? ' 📜普武捲+1' : ''}`,
+        'success'
+      );
+      saveGame();
+      renderAll();
+      checkRoundComplete();
+    }
+
+    function handlePlayerDefeat(enemy) {
+      const stats = calcPlayerThreeStats();
+      const lostGold = Math.floor(state.gold * 0.15);
+      state.gold -= lostGold;
+      state.hp = Math.round(stats.maxHp * 0.60);
+      state.counterActive = false;
+      state.guardTurns = 0;
+
+      // 終關首戰戰敗後，標記首戰1.5x資格已失去，且之後允許自由撤退
+      if (enemy.isBoss && enemy.milestonePct === 100) {
+        state.finalBossFirstAttemptFailed[enemy.tier] = true;
+      }
+      if (enemy.isBoss || state.pendingMilestone !== null) {
+        state.bossRetreated = true;
+      }
+
+      SFX.play('shatter');
+      showToast(`💀 不敵【${enemy.name}】退回城鎮療傷（恢復60%生命，損失 ${lostGold}G），頭目已暫離可自由備戰！`, 'danger');
+      dealNewRound(false);
+    }
+
+    function attackMonsterCard(idx) {
+      const card = state.cards[idx];
+      const m = card.data;
+      const stats = calcPlayerThreeStats();
+
+      if (m.isBoss) {
+        m.combatStarted = true;
+      }
+
+      // 第三章起所有王 (25%/60%/100%) 先制攻擊 (首回合 1.25x 傷害)
+      if (m.isBoss && m.hasPreemptive && !m.firstStrikeDone && m.stunTurns <= 0) {
+        m.firstStrikeDone = true;
+        const preemptiveRawAtk = Math.round(m.atk * 1.25);
+        SFX.play('preemptive');
+
+        if (state.counterActive) {
+          state.counterActive = false;
+          const counterDmg = Math.round(stats.atk * 1.5 + preemptiveRawAtk);
+          const actualCounter = applyDamageToEnemy(m, counterDmg);
+          triggerMonsterHitEffect(idx, `⚔️ 反擊屏障彈回先制 -${actualCounter}！`, '#fde047', true);
+          showToast(`⚔️【反擊屏障】成功閃避並反彈【${m.name}】的先制攻擊！`, 'success');
+          if (m.hp <= 0) {
+            handleMonsterDefeated(card);
+            return;
+          }
+        } else {
+          let preMitigated = Math.max(Math.ceil(preemptiveRawAtk * 0.15), Math.round(preemptiveRawAtk - stats.def * 0.65 - stats.flatDmgReduce));
+          if (state.guardTurns > 0) {
+            preMitigated = Math.max(1, Math.round(preMitigated * 0.55));
+          }
+          state.hp = Math.max(0, state.hp - preMitigated);
+          triggerPlayerHurtEffect(preMitigated, '⚡ 先制重擊');
+          showToast(`⚡【${m.name}】發動首回合先制攻擊 (1.25倍)，造成 ${preMitigated} 點傷害！`, 'danger');
+
+          if (state.hp <= 0) {
+            handlePlayerDefeat(m);
+            return;
+          }
+        }
+      }
+
+      // 玩家普攻傷害
+      let dmg = Math.max(1, stats.atk - Math.round(m.def * 0.35));
+
+      if (m.isBoss) {
+        dmg = Math.round(dmg * stats.bossDmgMult);
+        if (state.holyTurns > 0) {
+          dmg = Math.round(dmg * 1.15);
+        }
+      } else if (m.isBerserkUndead) {
+        if (state.holyTurns > 0) {
+          dmg = Math.round(dmg * 3.60);
+        } else {
+          dmg = Math.max(1, Math.round(dmg * 0.05));
+        }
+      } else if (m.isUndead && state.holyTurns > 0) {
+        dmg = Math.round(dmg * 3.60);
+      }
+
+      const isDouble = Math.random() * 100 < stats.doubleHitRate;
+      if (isDouble) {
+        dmg = Math.round(dmg * stats.doubleHitDmgMult);
+      }
+
+      const isCrit = Math.random() * 100 < stats.critRate;
+      if (isCrit) {
+        dmg = Math.round(dmg * stats.critDmgMult);
+      }
+
+      const dealtPlayerDmg = applyDamageToEnemy(m, dmg);
+      tickTurnCooldownsAndBuffs();
+      SFX.play(state.holyTurns > 0 && (m.isUndead || m.isBerserkUndead) ? 'holy' : 'hit');
+
+      let prefixTag = '';
+      let dmgColor = '#f87171';
+      if (m.isBerserkUndead && state.holyTurns <= 0) {
+        prefixTag = '🛡️免疫95% ';
+        dmgColor = '#94a3b8';
+      } else if ((m.isBerserkUndead || m.isUndead) && state.holyTurns > 0) {
+        prefixTag = '✝️神聖破邪 ';
+        dmgColor = '#fef08a';
+      } else if (m.isBoss && m.milestonePct === 100 && m.phase2Triggered) {
+        prefixTag = '🛡️護體減傷35% ';
+      }
+
+      const tagStr = `${prefixTag}${isCrit ? '💥爆擊 ' : ''}${isDouble ? '⚡連擊 ' : ''}`;
+      triggerMonsterHitEffect(idx, `${tagStr}-${dealtPlayerDmg}`, dmgColor, isCrit);
+
+      if (m.hp <= 0) {
+        handleMonsterDefeated(card);
+        return;
+      }
+
+      // 頭目每回合自然回血
+      if (m.isBoss && m.regen > 0) {
+        const beforeRegen = m.hp;
+        m.hp = Math.min(m.maxHp, m.hp + m.regen);
+        const actualRegen = m.hp - beforeRegen;
+        if (actualRegen > 0) {
+          setTimeout(() => {
+            spawnPositionedFloat(`💚 自然回血 +${actualRegen}`, '#4ade80', document.getElementById(`card-front-${idx}`), 0, -18);
+          }, 110);
+        }
+      }
+
+      // 怪物反擊
+      if (m.stunTurns > 0) {
+        m.stunTurns -= 1;
+        state.counterActive = false;
+        showToast(`⚡【${m.name}】處於衝擊之暈狀態無法行動！(剩餘 ${m.stunTurns} 回合)`, 'info');
+        saveGame();
+        renderAll();
+        return;
+      }
+
+      let enemyRawAtk = m.atk;
+      let isBossDevastatingHit = false;
+
+      if (m.isBoss) {
+        if (m.phase === 2) enemyRawAtk = Math.round(enemyRawAtk * 1.30);
+
+        if (m.chargeProgress >= m.chargeMax) {
+          enemyRawAtk = Math.round(enemyRawAtk * 2.25);
+          m.chargeProgress = 0;
+          isBossDevastatingHit = true;
+        } else {
+          m.chargeProgress += 1;
+        }
+      }
+
+      if (state.counterActive) {
+        state.counterActive = false;
+        const counterDmg = Math.round(stats.atk * 1.5 + enemyRawAtk);
+        const actualCounter = applyDamageToEnemy(m, counterDmg);
+        SFX.play('counter');
+        triggerMonsterHitEffect(idx, `⚔️ 反擊屏障！彈回 -${actualCounter}！`, '#fde047', true);
+        showToast(`⚔️【反擊屏障】成功閃避【${m.name}】攻擊，並反彈 ${actualCounter} 巨額傷害！`, 'success');
+
+        if (m.hp <= 0) {
+          handleMonsterDefeated(card);
+          return;
+        }
+        saveGame();
+        renderAll();
+        return;
+      }
+
+      let mitigated = Math.max(Math.ceil(enemyRawAtk * 0.15), Math.round(enemyRawAtk - stats.def * 0.65 - stats.flatDmgReduce));
+      if (state.guardTurns > 0) {
+        mitigated = Math.max(1, Math.round(mitigated * 0.55));
+        state.guardTurns -= 1;
+      }
+
+      state.hp = Math.max(0, state.hp - mitigated);
+      triggerPlayerHurtEffect(mitigated, isBossDevastatingHit ? '💥 毀滅重擊' : '💔');
+
+      if (isBossDevastatingHit) {
+        showToast(`💥【${m.name}】蓄力毀滅重擊命中，造成 ${mitigated} 點傷害！`, 'danger');
+      } else if (m.isBoss && m.chargeProgress === m.chargeMax) {
+        showToast(`⚠️ 危險：【${m.name}】蓄力條已滿 (3/3)！下回合將釋放毀滅重擊！`, 'danger');
+      } else if (m.isBerserkUndead && state.holyTurns <= 0) {
+        showToast(`💀 夜晚暴走不死怪免疫 95% 普通傷害！必須開啟【F5 ✝️ 神聖武器】打破！`, 'warn');
+      }
+
+      if (state.hp <= 0) {
+        handlePlayerDefeat(m);
+        return;
+      }
+
+      saveGame();
+      renderAll();
+    }
+
+    function handleMonsterDefeated(card) {
+      if (card.resolved) return;
+      const m = card.data;
+      card.resolved = true;
+      const stats = calcPlayerThreeStats();
+
+      // 終關首戰第一次便成功擊敗時，獎勵乘 1.5 倍！
+      const isFirstTryFinalWin = m.isBoss && m.milestonePct === 100 && !state.finalBossFirstAttemptFailed[m.tier];
+      const rewardMult = isFirstTryFinalWin ? 1.5 : 1.0;
+
+      const goldGain = Math.round(m.gold * stats.lootMult * rewardMult);
+      state.gold += goldGain;
+
+      const baseMatQty = Math.max(1, Math.round((m.isBoss ? 3 : 1) * stats.lootMult * rewardMult));
+      state.mats.iron += baseMatQty;
+      state.mats.wood += baseMatQty;
+
+      // 略微下調被動護符相關掉落率
+      let crystalGain = 0;
+      if (m.isBoss) {
+        crystalGain = Math.max(2, Math.round(randomInt(2, 3) * rewardMult));
+      } else if (m.isBerserkUndead) {
+        crystalGain = Math.random() < 0.75 ? 1 : 0;
+      } else if (Math.random() < (m.tier >= 2 ? 0.42 : 0.28)) {
+        crystalGain = 1;
+      }
+      state.mats.crystal += crystalGain;
+
+      let lootMsg = `🪙+${goldGain} · ⛏️鐵+${baseMatQty} 🪵木+${baseMatQty}${crystalGain > 0 ? ` 💠+${crystalGain}` : ''}`;
+
+      // 爆走不死怪掉落護符強化卷 (略微下調至 1~2 張)
+      if (m.isBerserkUndead) {
+        const amuDrops = randomInt(1, 2);
+        state.amuletScrolls += amuDrops;
+        lootMsg += ` · 🧿護符強化卷+${amuDrops}`;
+      }
+
+      // 普通武捲掉落
+      if (Math.random() < (m.isBoss ? 1.0 : 0.42)) {
+        state.weaponScrolls += 1;
+        lootMsg += ' · 📜普武捲+1';
+      }
+
+      // 階級限定藥水低機率掉落
+      if (!m.isBoss) {
+        const curTierPotion = Object.values(POTION_DEFS).find(p => p.reqTier === state.weapon.tier);
+        if (curTierPotion && curTierPotion.dropRate > 0 && Math.random() < curTierPotion.dropRate) {
+          state.potions[curTierPotion.key] += 1;
+          lootMsg += ` · ${curTierPotion.shortName}+1`;
+        }
+      }
+
+      // 本階專屬試練信物掉落
+      if (!m.isBoss && m.tokenDrop && state.trials.tokens[m.tokenDrop] !== undefined) {
+        const tDef = CLASS_TRIALS.find(t => t.tokenKey === m.tokenDrop);
+        if (tDef && !state.trials.completed[tDef.id] && tDef.exactWeaponTier === state.weapon.tier) {
+          state.trials.tokens[m.tokenDrop] += 1;
+          lootMsg += ` · 【${tDef.tokenName}】`;
+        }
+      }
+
+      if (m.isBoss) {
+        const ms = m.milestonePct || 100;
+        state.milestonesCleared[ms] = true;
+        state.pendingMilestone = null;
+        state.bossRetreated = false;
+
+        // 頭目掉落護符強化卷 (略微下調並套用首戰 1.5x 獎勵)
+        const baseScrollDrops = Math.max(1, Math.floor((m.tier + 1) / 2));
+        const scrollDrops = Math.max(1, Math.round(baseScrollDrops * rewardMult));
+        state.amuletScrolls += scrollDrops;
+        lootMsg += ` · 🧿護符卷+${scrollDrops}`;
+
+        if (ms === 100) {
+          if (isFirstTryFinalWin) {
+            showToast(`🏆 終關首戰一命通關！全獎勵 ×1.5 倍！${lootMsg}`, 'purple');
+          }
+
+          if (m.tier === 1 && !state.skills.holy.unlocked) {
+            state.skills.holy.unlocked = true;
+            showToast('🎉 通關一階終關王！覺醒聖光魔法【F5 ✝️ 神聖武器】！', 'purple');
+          } else if (m.tier === 2 && !state.skills.counter.unlocked) {
+            state.skills.counter.unlocked = true;
+            showToast('🎉 通關二階終關王！覺醒騎士奧義【F6 ⚔️ 反擊屏障】！', 'purple');
+          } else if (m.tier === 3 && !state.skills.guard.unlocked) {
+            state.skills.guard.unlocked = true;
+            showToast('🎉 通關三階終關王！覺醒騎士奧義【F7 🛡️ 增幅防禦】！', 'purple');
+          } else if (m.tier === 4 && !state.skills.stun.unlocked) {
+            state.skills.stun.unlocked = true;
+            showToast('🎉 通關四階終關王！覺醒終極奧義【F8 ⚡ 衝擊之暈】！', 'purple');
+          } else if (m.tier === 5) {
+            state.tier5Clears += 1;
+            state.chapterProgress = 0;
+            state.milestonesCleared = { 25: false, 60: false, 100: false };
+            state.finalBossFirstAttemptFailed[5] = false;
+            state.chapterBlessedBought = 0;
+            state.chapterAmuletCrafted = 0;
+            showToast(`🐉 成功討伐第 ${state.tier5Clears} 輪【闇龍吉爾塔斯】！深淵第五章重置，下輪冥龍強度 +15%！`, 'purple');
+          }
+        }
+      } else {
+        // 每擊殺一隻普通野怪推進 +4.5% 章節進度 (3x3 盤面節奏明快)
+        const nextCap = !state.milestonesCleared[25]
+          ? 25
+          : !state.milestonesCleared[60]
+            ? 60
+            : 100;
+
+        const prevProg = state.chapterProgress;
+        state.chapterProgress = Math.min(nextCap, Number((state.chapterProgress + 4.5).toFixed(1)));
+
+        if (prevProg < nextCap && state.chapterProgress >= nextCap && !state.milestonesCleared[nextCap]) {
+          state.bossRetreated = false;
+          if (nextCap === 100 && !state.finalBossFirstAttemptFailed[state.weapon.tier]) {
+            showToast('⚠️ 危機接近：章節進度已達 100%，下一輪將迎戰終關首戰（不可撤退）！', 'danger');
+          } else {
+            showToast(`🔥 章節進度抵達 ${nextCap}%！階段頭目即將現身！`, 'danger');
+          }
+        }
+      }
+
+      SFX.play('enchant');
+      if (!isFirstTryFinalWin) {
+        showToast(`🏆 擊敗【${m.name}】！${lootMsg}`, 'success');
+      }
+      saveGame();
+      renderAll();
+      checkRoundComplete();
+    }
+
+    function resolveTrialEvent(idx, event) {
+      if (event) event.stopPropagation();
+      const card = state.cards[idx];
+      if (!card || card.resolved || card.data.kind !== 'event') return;
+
+      const tDef = CLASS_TRIALS.find(t => t.id === card.data.trialId);
+      const ownedTok = state.trials.tokens[tDef.tokenKey] || 0;
+
+      const hasEnough = ownedTok >= tDef.reqTokens &&
+                        state.gold >= tDef.reqGold &&
+                        state.mats.crystal >= tDef.reqCrystal;
+
+      if (!hasEnough) {
+        state.trials.activeId = tDef.id;
+        card.resolved = true;
+        SFX.play('flip');
+        showToast(`📜 已追蹤【${tDef.npc}】！需求：${tDef.costHint} (目前信物 ${ownedTok}/${tDef.reqTokens})`, 'info');
+        saveGame();
+        renderAll();
+        checkRoundComplete();
+        return;
+      }
+
+      state.trials.tokens[tDef.tokenKey] -= tDef.reqTokens;
+      state.gold -= tDef.reqGold;
+      state.mats.crystal -= tDef.reqCrystal;
+      state.trials.completed[tDef.id] = true;
+      if (state.trials.activeId === tDef.id) state.trials.activeId = null;
+
+      if (tDef.amuletId && (state.amulets[tDef.amuletId] || 0) === 0) {
+        state.amulets[tDef.amuletId] = 1;
+      }
+      card.resolved = true;
+
+      SFX.play('enchant');
+      showToast(`🎉 完成【${tDef.npc}】！解鎖永久護符【${tDef.rewardLabel} Lv.1】！`, 'success');
+      saveGame();
+      renderAll();
+      checkRoundComplete();
+    }
+
+    function checkRoundComplete() {
+      if (state.dealing) return;
+      if (state.cards.every(c => c.resolved)) {
+        state.dealing = true;
+        setTimeout(() => {
+          dealNewRound(true);
+        }, 360);
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 9. 城鎮據點邏輯：每章首5張祝武捲85折、護符失敗倒退-1、工坊萬用武捲保留15張 & 每章限10張
+     * ============================================================================
+     */
+    function upgradeTownLevel() {
+      const lv = state.town.level;
+      if (lv >= 5) return;
+
+      if (lv >= state.weapon.tier) {
+        showToast(`城鎮等級不可超過武器階級！請先鍛造【${WEAPON_TIERS[lv + 1].label}武器】再升級城鎮！`, 'warn');
+        return;
+      }
+
+      const rule = TOWN_UPGRADE_RULES[lv];
+      if (state.gold < rule.reqGold ||
+          state.mats.iron < rule.reqIron ||
+          state.mats.wood < rule.reqWood ||
+          state.mats.crystal < rule.reqCrystal) {
+        showToast(`升級條件不足！需要：${rule.costLabel}`, 'warn');
+        return;
+      }
+
+      state.gold -= rule.reqGold;
+      state.mats.iron -= rule.reqIron;
+      state.mats.wood -= rule.reqWood;
+      state.mats.crystal -= rule.reqCrystal;
+      state.town.level += 1;
+
+      SFX.play('enchant');
+      showToast(`🏰 城鎮升級至 Lv.${state.town.level}！解鎖高階滿防防具！`, 'success');
+      saveGame();
+      renderAll();
+      renderTownModal();
+    }
+
+    function getCrystalGoldCost() {
+      return Math.max(120, Math.round(WEAPON_TIERS[state.weapon.tier].baseMobGold * 2.4));
+    }
+
+    // 商店祝福武器卷價格 (基礎為原價75折，且每個章節首 5 張再享 15% 折扣 = 85 折！)
+    function getBlessedScrollShopPrice(tier = state.weapon.tier) {
+      const basePrice = Math.ceil((850 * tier * 0.75) / 5) * 5;
+      const hasChapterDiscount = (state.chapterBlessedBought || 0) < 5;
+      return hasChapterDiscount ? Math.round(basePrice * 0.85) : basePrice;
+    }
+
+    function exchangeCrystal(mode) {
+      if (mode === 'gold') {
+        const cost = getCrystalGoldCost();
+        if (state.gold < cost) {
+          showToast(`金幣不足 ${cost}！`, 'warn');
+          return;
+        }
+        state.gold -= cost;
+        state.mats.crystal += 1;
+      } else {
+        if (state.mats.iron < 4 || state.mats.wood < 4) {
+          showToast('鐵礦或原木不足 4 個！', 'warn');
+          return;
+        }
+        state.mats.iron -= 4;
+        state.mats.wood -= 4;
+        state.mats.crystal += 1;
+      }
+
+      SFX.play('miracle');
+      showToast('💠 煉金兌換成功！獲得【魔力結晶 ×1】！', 'success');
+      saveGame();
+      renderAll();
+      renderTownModal();
+    }
+
+    // 計算工坊萬用材料替代方案 (普通武捲可當萬用物資，強制保留最後 15 張)
+    function computeWorkshopSubstitution(reqIron, reqWood, reqCrystal) {
+      const usableWScrolls = Math.max(0, (state.weaponScrolls || 0) - 15);
+      const defIron = Math.max(0, reqIron - (state.mats.iron || 0));
+      const defWood = Math.max(0, reqWood - (state.mats.wood || 0));
+      const defCrystal = Math.max(0, reqCrystal - (state.mats.crystal || 0));
+      const totalDeficit = defIron + defWood + defCrystal;
+
+      return {
+        canCraft: totalDeficit <= usableWScrolls,
+        usableWScrolls,
+        totalDeficit,
+        useIron: Math.min(state.mats.iron || 0, reqIron),
+        useWood: Math.min(state.mats.wood || 0, reqWood),
+        useCrystal: Math.min(state.mats.crystal || 0, reqCrystal),
+        useWScrolls: totalDeficit
+      };
+    }
+
+    // 工坊合成護符強化卷 (6鐵+6木+3晶，支持普通武捲保留15張萬用補齊，每章節限 10 張)
+    function craftAmuletScroll() {
+      if ((state.chapterAmuletCrafted || 0) >= 10) {
+        showToast('本章節工坊兌換【護符強化卷】已達 10 張上限！進階下一章節後重置！', 'warn');
+        return;
+      }
+
+      const plan = computeWorkshopSubstitution(6, 6, 3);
+      if (!plan.canCraft) {
+        showToast(
+          `素材不足！需 6鐵+6木+3晶（普通武捲保留最後15張後僅剩 ${plan.usableWScrolls} 張可代用，尚缺 ${plan.totalDeficit - plan.usableWScrolls} 份）`,
+          'warn'
+        );
+        return;
+      }
+
+      state.mats.iron -= plan.useIron;
+      state.mats.wood -= plan.useWood;
+      state.mats.crystal -= plan.useCrystal;
+      state.weaponScrolls -= plan.useWScrolls;
+      state.amuletScrolls += 1;
+      state.chapterAmuletCrafted = (state.chapterAmuletCrafted || 0) + 1;
+
+      SFX.play('enchant');
+      const subNote = plan.useWScrolls > 0 ? `（以 ${plan.useWScrolls} 張普通武捲萬用補齊，已保留最後 15 張）` : '';
+      showToast(`🧿 合成【護符強化卷 ×1】(${state.chapterAmuletCrafted}/10)${subNote}！`, 'success');
+      saveGame();
+      renderAll();
+      renderTownModal();
+    }
+
+    // 工坊兌換寵物經驗果實 (15鐵+15木+15晶 -> +250 EXP，支持普通武捲保留15張萬用補齊，不限次數)
+    function craftPetExpFruit() {
+      const plan = computeWorkshopSubstitution(15, 15, 15);
+      if (!plan.canCraft) {
+        showToast(
+          `素材不足！兌換經驗果實需 15鐵+15木+15晶（普通武捲保留最後15張後僅剩 ${plan.usableWScrolls} 張可代用，尚缺 ${plan.totalDeficit - plan.usableWScrolls} 份）`,
+          'warn'
+        );
+        return;
+      }
+
+      state.mats.iron -= plan.useIron;
+      state.mats.wood -= plan.useWood;
+      state.mats.crystal -= plan.useCrystal;
+      state.weaponScrolls -= plan.useWScrolls;
+      state.petExpFruits = (state.petExpFruits || 0) + 1;
+
+      SFX.play('enchant');
+      const subNote = plan.useWScrolls > 0 ? `（以 ${plan.useWScrolls} 張普通武捲萬用補齊）` : '';
+      showToast(`🍎 兌換【寵物經驗果實 ×1】(+250 EXP，目前持有 ${state.petExpFruits} 顆)${subNote}！`, 'success');
+      saveGame();
+      renderAll();
+      renderTownModal();
+    }
+
+    function buyBlackMarketArmor(armorId) {
+      const item = ARMOR_CATALOG.find(a => a.id === armorId);
+      if (!item) return;
+
+      if (state.town.level < item.reqTown) {
+        showToast(`需先將城鎮升級至 Lv.${item.reqTown}！`, 'warn');
+        return;
+      }
+      if (state.armorId >= armorId) {
+        showToast('你已穿戴同階或更高階的防具！', 'info');
+        return;
+      }
+      if (state.gold < item.costGold) {
+        showToast(`金幣不足 ${item.costGold}！`, 'warn');
+        return;
+      }
+
+      const oldArmor = ARMOR_CATALOG[state.armorId];
+      const hpDiff = Math.max(0, item.bonusHp - oldArmor.bonusHp);
+
+      state.gold -= item.costGold;
+      state.armorId = armorId;
+
+      const stats = calcPlayerThreeStats();
+      state.hp = Math.min(stats.maxHp, state.hp + hpDiff);
+
+      SFX.play('enchant');
+      showToast(`🛡️ 換穿【${item.name}】！出廠滿防 DEF ${item.baseDef}、生命上限 +${item.bonusHp} 立即生效！`, 'success');
+      saveGame();
+      renderAll();
+      renderTownModal();
+    }
+
+    function buyTownSupply(key, cost) {
+      if (state.gold < cost) {
+        showToast(`金幣不足 ${cost}！`, 'warn');
+        return;
+      }
+      state.gold -= cost;
+
+      if (POTION_DEFS[key]) {
+        state.potions[key] += 1;
+      } else if (key === 'wscroll') {
+        state.weaponScrolls += 1;
+      } else if (key === 'blessed') {
+        state.blessedScrolls += 1;
+        state.chapterBlessedBought = (state.chapterBlessedBought || 0) + 1;
+      }
+
+      SFX.play('heal');
+      showToast('購買補給成功！', 'success');
+      saveGame();
+      renderAll();
+      renderTownModal();
+    }
+
+    // 護符升級：Lv.7~12 升級失敗時，除了消耗卷軸外，護符等級倒退 1 級 (-1)
+    function upgradeAmulet(amuletId) {
+      const curLv = state.amulets[amuletId] || 0;
+      const amDef = AMULET_CATALOG.find(a => a.id === amuletId);
+      if (curLv === 0) {
+        showToast(`此護符尚未解鎖！請先在牌桌${amDef.trialHint}`, 'warn');
+        return;
+      }
+      if (curLv >= 12) {
+        showToast('此永久護符已修煉至最高 Lv.12！', 'info');
+        return;
+      }
+
+      const nextLv = curLv + 1;
+      const reqScrolls = curLv < 5 ? 1 : curLv < 9 ? 2 : 3;
+      if (state.amuletScrolls < reqScrolls) {
+        showToast(`護符強化卷不足 (升至 Lv.${nextLv} 需 ${reqScrolls} 張)！可在上方工坊合成`, 'warn');
+        return;
+      }
+
+      state.amuletScrolls -= reqScrolls;
+      const successRate = getAmuletUpgradeSuccessRate(nextLv);
+
+      if (Math.random() * 100 < successRate) {
+        state.amulets[amuletId] = nextLv;
+        if (amuletId === 'mana_staff') {
+          const stats = calcPlayerThreeStats();
+          state.hp = Math.min(stats.maxHp, state.hp + 90);
+        }
+        SFX.play('enchant');
+        showToast(`🧿【${amDef.name}】永久升級至 Lv.${nextLv} / 12！`, 'success');
+      } else {
+        // 7級及以上 (目標 7~12 級) 失敗時等級倒退 1 級 (-1)
+        const downgradedLv = nextLv >= 7 ? Math.max(1, curLv - 1) : curLv;
+        state.amulets[amuletId] = downgradedLv;
+        SFX.play('shatter');
+        showToast(
+          downgradedLv < curLv
+            ? `⬇️ 護符強化失敗 (${successRate}%機率)！魔力反噬倒退 1 級降為 Lv.${downgradedLv}！`
+            : `💨 護符強化失敗 (${successRate}%機率)，維持 Lv.${curLv}！`,
+          'danger'
+        );
+      }
+
+      saveGame();
+      renderAll();
+      renderTownModal();
+    }
+
+    function openTownModal(tab = 'market') {
+      document.getElementById('modal-town').classList.remove('hidden');
+      switchTownTab(tab);
+    }
+
+    function closeTownModal() {
+      document.getElementById('modal-town').classList.add('hidden');
+    }
+
+    function switchTownTab(tab) {
+      state.townTab = tab;
+      ['market', 'amulets'].forEach(t => {
+        const btn = document.getElementById(`town-tab-${t}`);
+        const view = document.getElementById(`town-view-${t}`);
+        if (t === tab) {
+          btn.className = 'py-2 rounded-lg text-xs font-black bg-amber-500 text-slate-950 transition';
+          view.classList.remove('hidden');
+        } else {
+          btn.className = 'py-2 rounded-lg text-xs font-bold text-slate-400 transition';
+          view.classList.add('hidden');
+        }
+      });
+      renderTownModal();
+    }
+
+    function renderTownModal() {
+      document.getElementById('town-gold').textContent = state.gold;
+      document.getElementById('town-iron').textContent = state.mats.iron;
+      document.getElementById('town-wood').textContent = state.mats.wood;
+      document.getElementById('town-crystal').textContent = state.mats.crystal;
+      document.getElementById('town-wscroll').textContent = state.weaponScrolls;
+      document.getElementById('town-amuscroll').textContent = state.amuletScrolls;
+      document.getElementById('mkt-crystal-count').textContent = state.mats.crystal;
+      document.getElementById('mkt-crystal-gold-cost').textContent = getCrystalGoldCost();
+      document.getElementById('amu-scroll-num').textContent = state.amuletScrolls;
+      document.getElementById('workshop-fruit-held').textContent = state.petExpFruits || 0;
+      document.getElementById('workshop-usable-wscrolls').textContent = Math.max(0, (state.weaponScrolls || 0) - 15);
+
+      const craftedCount = state.chapterAmuletCrafted || 0;
+      document.getElementById('workshop-amu-cap-tag').textContent = `(本章限額 ${craftedCount}/10)`;
+      const btnCraftAmu = document.getElementById('btn-craft-amulet-scroll');
+      if (craftedCount >= 10) {
+        btnCraftAmu.textContent = '本章已滿 10/10';
+        btnCraftAmu.className = 'shrink-0 px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-500 font-black text-xs cursor-not-allowed';
+      } else {
+        btnCraftAmu.textContent = '合成 +1 卷';
+        btnCraftAmu.className = 'shrink-0 px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs shadow active:scale-95 transition';
+      }
+
+      const tLv = state.town.level;
+      const wTier = state.weapon.tier;
+      const rule = TOWN_UPGRADE_RULES[tLv];
+      document.getElementById('town-lv-badge').textContent = `城鎮 Lv.${tLv}`;
+      document.getElementById('town-unlock-summary').textContent = rule.summary;
+      document.getElementById('town-next-desc').textContent = rule.nextDesc;
+
+      const btnUp = document.getElementById('btn-upgrade-town');
+      if (tLv >= 5) {
+        btnUp.className = 'shrink-0 px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-emerald-400 font-black text-xs text-center cursor-default';
+        document.getElementById('btn-town-up-title').textContent = '✨ 已滿級';
+        document.getElementById('btn-town-up-cost').textContent = '設施全開';
+      } else if (tLv >= wTier) {
+        btnUp.className = 'shrink-0 px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-400 font-black text-xs text-center';
+        document.getElementById('btn-town-up-title').textContent = `🔒 鎖定 Lv.${tLv}`;
+        document.getElementById('btn-town-up-cost').textContent = `需${WEAPON_TIERS[tLv + 1].label}武器`;
+      } else {
+        btnUp.className = 'shrink-0 px-2.5 py-2 rounded-xl bg-gradient-to-b from-emerald-400 to-teal-600 text-slate-950 font-black text-xs shadow-md active:scale-95 transition text-center';
+        document.getElementById('btn-town-up-title').textContent = `升級 Lv.${tLv + 1}`;
+        document.getElementById('btn-town-up-cost').textContent = rule.costLabel;
+      }
+
+      // 分頁 1：出廠滿防防具與補給
+      const stats = calcPlayerThreeStats();
+      document.getElementById('mkt-cur-armor-title').textContent = stats.armDef.name;
+      document.getElementById('mkt-cur-armor-stats').textContent = `總防禦 ${stats.def} · 生命上限 ${stats.maxHp}`;
+
+      document.getElementById('mkt-armor-shelf').innerHTML = ARMOR_CATALOG.filter(a => a.id >= 1).map(item => {
+        const unlocked = tLv >= item.reqTown;
+        const owned = state.armorId >= item.id;
+        return `
+          <div class="rounded-xl border p-2 flex items-center justify-between gap-2 ${
+            owned
+              ? 'bg-slate-900/50 border-slate-800 opacity-65'
+              : unlocked
+                ? 'bg-slate-900 border-slate-700'
+                : 'bg-slate-950/60 border-slate-800/60 opacity-50'
+          }">
+            <div class="min-w-0">
+              <div class="text-xs font-black text-slate-100 truncate">${item.name}</div>
+              <div class="text-[10px] text-sky-300">滿防 DEF ${item.baseDef} · 生命上限 +${item.bonusHp}</div>
+            </div>
+            ${owned ? `
+              <span class="shrink-0 text-[10px] font-bold text-emerald-400 px-2 py-1">已穿戴</span>
+            ` : unlocked ? `
+              <button onclick="buyBlackMarketArmor(${item.id})" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-black text-xs active:scale-95">
+                🪙 ${item.costGold}G
+              </button>
+            ` : `
+              <span class="shrink-0 text-[10px] font-bold text-slate-500">城鎮 Lv.${item.reqTown}</span>
+            `}
+          </div>
+        `;
+      }).join('');
+
+      const blessedPrice = getBlessedScrollShopPrice(wTier);
+      const discLeft = Math.max(0, 5 - (state.chapterBlessedBought || 0));
+      const blessedTag = discLeft > 0 ? `✨ 祝福武捲 (85折剩${discLeft}張)` : '✨ 祝福武捲 (+7~10專用)';
+      const wScrollPrice = Math.max(60, Math.round(WEAPON_TIERS[wTier].baseMobGold * 1.35));
+
+      const supplies = [
+        { key: 'red',     name: `🧪 紅水 (+${getPotionHealAmount('red')}HP)`,     cost: POTION_DEFS.red.cost,    reqTier: 1, owned: state.potions.red || 0 },
+        { key: 'green',   name: '🟢 加速藥水 (5回×1.33攻)',                        cost: POTION_DEFS.green.cost,  reqTier: 2, owned: state.potions.green || 0 },
+        { key: 'orange',  name: `🧪 橙水 (+${getPotionHealAmount('orange')}HP)`,  cost: POTION_DEFS.orange.cost, reqTier: 3, owned: state.potions.orange || 0 },
+        { key: 'brave',   name: '🟣 勇敢藥水 (疊加×1.77攻)',                       cost: POTION_DEFS.brave.cost,  reqTier: 4, owned: state.potions.brave || 0 },
+        { key: 'white',   name: `🧪 白水 (+${getPotionHealAmount('white')}HP)`,   cost: POTION_DEFS.white.cost,  reqTier: 5, owned: state.potions.white || 0 },
+        { key: 'wscroll', name: '📜 普通武捲 (最高+7)',                            cost: wScrollPrice,            reqTier: 1, owned: state.weaponScrolls || 0 },
+        { key: 'blessed', name: blessedTag,                                        cost: blessedPrice,            reqTier: 1, owned: state.blessedScrolls || 0 }
+      ];
+
+      document.getElementById('mkt-supply-grid').innerHTML = supplies.map(s => {
+        const unlocked = wTier >= s.reqTier;
+        return `
+          <button onclick="${unlocked ? `buyTownSupply('${s.key}', ${s.cost})` : ''}" class="p-2 rounded-xl border text-left transition active:scale-95 ${
+            unlocked
+              ? 'bg-slate-900 border-slate-700 hover:border-amber-400'
+              : 'bg-slate-950/60 border-slate-800/60 opacity-50 cursor-not-allowed'
+          }">
+            <div class="flex justify-between items-center text-[11px] font-black text-slate-100 gap-1">
+              <span class="truncate">${s.name}</span>
+              <span class="text-amber-400 shrink-0">${unlocked ? `${s.cost}G` : `${WEAPON_TIERS[s.reqTier].label}`}</span>
+            </div>
+            <div class="flex justify-between items-center mt-0.5 text-[9px] font-bold">
+              <span class="text-cyan-300">身上持有：${s.owned}</span>
+              <span class="text-slate-400">${unlocked ? '點擊購買' : '未解鎖'}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      // 分頁 2：試練護符升級 (Lv.7~12 失敗倒退 -1 級)
+      document.getElementById('town-amulets-list').innerHTML = AMULET_CATALOG.map(am => {
+        const lv = state.amulets[am.id] || 0;
+        const nextLv = lv + 1;
+        const reqScrolls = lv < 5 ? 1 : lv < 9 ? 2 : 3;
+        const rate = getAmuletUpgradeSuccessRate(nextLv);
+        const rateBadge = rate < 100 ? ` · ${rate}%成功 (失敗-1級)` : ' · 100%成功';
+
+        return `
+          <div class="rounded-xl border p-2.5 ${lv > 0 ? 'bg-slate-900 border-purple-500/40' : 'bg-slate-950/60 border-slate-800 opacity-65'}">
+            <div class="flex items-center justify-between mb-1">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-base">${am.icon}</span>
+                <span class="text-xs font-black text-slate-100 truncate">${am.name}</span>
+              </div>
+              <span class="shrink-0 text-[10px] font-black px-1.5 py-0.2 rounded ${lv > 0 ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-400'}">
+                ${lv > 0 ? `Lv.${lv} / 12` : '🔒 試練解鎖'}
+              </span>
+            </div>
+            <div class="text-[10px] text-slate-300 mb-2">${am.perLvText}</div>
+
+            ${lv === 0 ? `
+              <div class="text-[10px] font-bold text-cyan-300/90 bg-cyan-950/30 border border-cyan-500/30 rounded-lg px-2 py-1">
+                📜 ${am.trialHint}
+              </div>
+            ` : lv >= 12 ? `
+              <div class="text-center text-[11px] font-black text-amber-300 py-1 bg-amber-950/30 rounded-lg">✨ 已修煉至最高 Lv.12！</div>
+            ` : `
+              <button onclick="upgradeAmulet('${am.id}')" class="w-full py-1.5 rounded-lg bg-purple-600/35 hover:bg-purple-600/50 border border-purple-400/60 text-purple-200 font-black text-[11px] active:scale-95 transition">
+                🧿 耗 ${reqScrolls} 張護符卷升至 Lv.${nextLv}${rateBadge}
+              </button>
+            `}
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('town-trials-status').innerHTML = CLASS_TRIALS.map(tr => {
+        const done = !!state.trials.completed[tr.id];
+        const isCurrentTier = wTier === tr.exactWeaponTier;
+        const unlockedStage = wTier >= tr.exactWeaponTier;
+        const tokCount = state.trials.tokens[tr.tokenKey] || 0;
+        return `
+          <div class="flex items-center justify-between py-1 border-b border-slate-800/60 last:border-none">
+            <span class="${done ? 'text-emerald-400 font-bold' : isCurrentTier ? 'text-amber-200 font-bold' : unlockedStage ? 'text-slate-300' : 'text-slate-500'}">
+              ${done ? '✅' : unlockedStage ? '📜' : '🔒'} ${tr.rewardLabel} (${tr.npc})
+            </span>
+            <span class="text-slate-400 shrink-0">
+              ${done ? '已解鎖' : unlockedStage ? `${tr.tokenName} ${tokCount}/${tr.reqTokens}` : `需${WEAPON_TIERS[tr.exactWeaponTier].label}武器`}
+            </span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /**
+     * ============================================================================
+     * 10. 主牌桌全局 UI 渲染
+     * ============================================================================
+     */
+    function renderAll() {
+      const tc = getTimeCycleInfo();
+      const stats = calcPlayerThreeStats();
+      const tierDef = WEAPON_TIERS[state.weapon.tier];
+      const mobScale = getInTierMobScale();
+      state.hp = Math.min(stats.maxHp, state.hp);
+
+      const shell = document.getElementById('game-shell');
+      shell.className = `w-full max-w-[480px] min-h-[100dvh] border-x border-runegold/30 flex flex-col justify-between p-2 gap-1.5 relative shadow-2xl transition-colors duration-500 ${
+        tc.isBloodMoon ? 'board-bloodmoon' : tc.isNight ? 'board-night' : 'board-day'
+      }`;
+
+      document.getElementById('ui-time-icon').textContent = tc.icon;
+      document.getElementById('ui-time-label').textContent = tc.label;
+      document.getElementById('ui-mob-scale-badge').textContent = `${tierDef.label}怪 ${Math.round(mobScale * 100)}%`;
+      document.getElementById('ui-town-lv-tag').textContent = `Lv.${state.town.level}`;
+
+      // 城鎮據點按鈕狀態
+      const bossCard = findActiveBossCard();
+      const btnTown = document.getElementById('btn-open-town');
+      const btnTownIcon = document.getElementById('btn-town-icon');
+      const btnTownLabel = document.getElementById('btn-town-label');
+
+      if (bossCard && bossCard.data.combatStarted) {
+        btnTown.className = 'relative px-2.5 py-1 rounded-xl bg-slate-800 border border-rose-500/60 text-rose-300 font-black text-xs shadow flex items-center gap-1 opacity-85';
+        btnTownIcon.textContent = '🔒';
+        btnTownLabel.textContent = '頭目戰中';
+        document.getElementById('town-notify-dot').classList.add('hidden');
+      } else {
+        btnTown.className = 'relative px-2.5 py-1 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-600 text-slate-950 font-black text-xs shadow-lg active:scale-95 transition flex items-center gap-1';
+        btnTownIcon.textContent = '🏰';
+        btnTownLabel.textContent = '城鎮據點';
+
+        const tRule = TOWN_UPGRADE_RULES[state.town.level];
+        const canTownUp = state.town.level < state.weapon.tier &&
+                          state.town.level < 5 &&
+                          state.gold >= tRule.reqGold &&
+                          state.mats.iron >= tRule.reqIron &&
+                          state.mats.wood >= tRule.reqWood &&
+                          state.mats.crystal >= tRule.reqCrystal;
+        const canCraftScroll = (state.chapterAmuletCrafted || 0) < 10 && computeWorkshopSubstitution(6, 6, 3).canCraft;
+        const canAmuletUp = Object.keys(state.amulets).some(k => {
+          const lv = state.amulets[k];
+          if (lv <= 0 || lv >= 12) return false;
+          const req = lv < 5 ? 1 : lv < 9 ? 2 : 3;
+          return state.amuletScrolls >= req;
+        });
+        document.getElementById('town-notify-dot').classList.toggle('hidden', !(canTownUp || canCraftScroll || canAmuletUp));
+      }
+
+      // ⚠️ 終關首戰預警橫幅
+      const isFinalFirstTryPending = (state.chapterProgress >= 100 && !state.milestonesCleared[100] && !state.finalBossFirstAttemptFailed[state.weapon.tier]);
+      document.getElementById('banner-final-boss-warning').classList.toggle('hidden', !isFinalFirstTryPending);
+
+      // 章節進度與資源數字
+      const clearTag = state.weapon.tier === 5 && state.tier5Clears > 0 ? ` · 深淵第${state.tier5Clears + 1}輪` : '';
+      document.getElementById('ui-chapter-title').textContent = `第${state.weapon.tier}章 · ${tierDef.label}征途${clearTag}`;
+      document.getElementById('ui-chapter-pct').textContent = `${state.chapterProgress}%`;
+      document.getElementById('ui-chapter-bar').style.width = `${state.chapterProgress}%`;
+
+      document.getElementById('ui-gold').textContent = state.gold;
+      document.getElementById('ui-iron').textContent = state.mats.iron;
+      document.getElementById('ui-wood').textContent = state.mats.wood;
+      document.getElementById('ui-crystal').textContent = state.mats.crystal;
+      document.getElementById('ui-wscrolls').textContent = state.weaponScrolls;
+      document.getElementById('ui-bscrolls').textContent = state.blessedScrolls;
+      document.getElementById('ui-amuscrolls').textContent = state.amuletScrolls;
+      document.getElementById('ui-fruits').textContent = state.petExpFruits || 0;
+
+      // 極簡三圍
+      document.getElementById('stat-hp-text').textContent = `${state.hp}/${stats.maxHp}`;
+      document.getElementById('stat-hp-bar').style.width = `${Math.max(0, Math.min(100, (state.hp / stats.maxHp) * 100))}%`;
+      document.getElementById('stat-atk-val').textContent = stats.atk;
+      document.getElementById('stat-atk-mult-tag').textContent =
+        stats.potionAtkMult > 1.5
+          ? '(×1.77)'
+          : stats.potionAtkMult > 1.1
+            ? '(×1.33)'
+            : '';
+      document.getElementById('stat-def-val').textContent = stats.def;
+
+      // 武器卡片
+      const w = state.weapon;
+      document.getElementById('wp-tier-badge').textContent = `${tierDef.label}武器`;
+      document.getElementById('wp-enhance-text').textContent = `+${w.enhance}`;
+      document.getElementById('wp-name').textContent = w.name;
+      document.getElementById('wp-atk-contrib').textContent = stats.rawAtk;
+      document.getElementById('ui-armor-name').textContent = stats.armDef.name;
+
+      const btnAdv = document.getElementById('btn-advance-weapon');
+      if (w.enhance >= 10 && w.tier < 5) {
+        const nextTier = w.tier + 1;
+        const bossCleared = !!state.milestonesCleared[100];
+        btnAdv.classList.remove('hidden');
+        document.getElementById('btn-advance-text').textContent = !bossCleared
+          ? '🔒 需先擊敗本階 100% 終關王'
+          : `進階鍛造至【${WEAPON_TIERS[nextTier].label}·${WEAPON_TIERS[nextTier].name}】！`;
+      } else {
+        btnAdv.classList.add('hidden');
+      }
+
+      const unlockedAmulets = AMULET_CATALOG.filter(a => (state.amulets[a.id] || 0) > 0);
+      document.getElementById('ui-amulet-unlocked-count').textContent = `${unlockedAmulets.length}/5`;
+      const miniPills = document.getElementById('ui-amulet-mini-pills');
+      if (unlockedAmulets.length === 0) {
+        miniPills.innerHTML = `<span class="text-[9px] text-slate-500">翻牌完成 15 級試練解鎖護符</span>`;
+      } else {
+        miniPills.innerHTML = unlockedAmulets.map(am => `
+          <span class="text-[9px] font-black px-1.5 py-0.2 rounded bg-purple-950/80 border border-purple-400/40 text-purple-200">
+            ${am.icon}Lv.${state.amulets[am.id]}
+          </span>
+        `).join('');
+      }
+
+      // 雙階段強化面板 (+0~+7 普通武捲 / +7~+10 專用祝福武捲)
+      const enhPanel = document.getElementById('enchant-panel');
+      const modeTitle = document.getElementById('enh-mode-title');
+      const rateBadge = document.getElementById('enh-rate-badge');
+      const descText = document.getElementById('enh-desc-text');
+      const ownedSub = document.getElementById('enh-owned-sub');
+      const btnDoEnh = document.getElementById('btn-do-enchant');
+      const btnEnhLabel = document.getElementById('btn-enh-label');
+      const btnEnhCost = document.getElementById('btn-enh-cost');
+
+      if (w.enhance >= 10) {
+        enhPanel.className = 'col-span-5 rune-card rounded-2xl p-2 flex flex-col justify-between text-center';
+        modeTitle.textContent = '👑 強化滿級';
+        modeTitle.className = 'text-amber-300';
+        rateBadge.textContent = 'MAX';
+        rateBadge.className = 'text-amber-300';
+        descText.textContent = '已達 +10 巔峰';
+        ownedSub.textContent = '可進行進階鍛造';
+        btnDoEnh.className = 'w-full py-1.5 px-1 rounded-xl bg-slate-800 text-slate-400 font-black text-xs';
+        btnEnhLabel.textContent = '已滿級';
+        btnEnhCost.textContent = '+10 MAX';
+      } else if (w.enhance < 7) {
+        enhPanel.className = 'col-span-5 rune-card rounded-2xl p-2 flex flex-col justify-between text-center';
+        modeTitle.textContent = '📜 普通武捲';
+        modeTitle.className = 'text-cyan-300';
+        if (w.enhance < 6) {
+          rateBadge.textContent = '100%';
+          rateBadge.className = 'text-emerald-400';
+          descText.textContent = '0~5 安定 · 最高至 +7';
+        } else {
+          rateBadge.textContent = `${getNormalPlusSevenRate()}%`;
+          rateBadge.className = 'text-amber-300';
+          descText.textContent = '失敗維持+6 (+5%保底)';
+        }
+        ownedSub.textContent = `持有普通武捲：${state.weaponScrolls} 張`;
+        btnDoEnh.className = 'w-full py-1.5 px-1 rounded-xl bg-gradient-to-b from-amber-400 to-yellow-600 text-slate-950 font-black text-xs shadow-md active:scale-95 transition';
+        btnEnhLabel.textContent = `衝 +${w.enhance + 1}`;
+        btnEnhCost.textContent = '耗 1 張普通武捲';
+      } else {
+        enhPanel.className = 'col-span-5 rune-card rounded-2xl p-2 flex flex-col justify-between text-center border-purple-400/70 bg-purple-950/20';
+        modeTitle.textContent = '✨ 祝福武捲';
+        modeTitle.className = 'text-purple-300';
+        rateBadge.textContent = `${getBlessedEnchantRate(w.enhance)}%`;
+        rateBadge.className = 'text-purple-300';
+        descText.textContent = '隨機 +1~+2 級 · 失敗退回 +5';
+        ownedSub.textContent = `持有祝福武捲：${state.blessedScrolls} 張`;
+        btnDoEnh.className = 'w-full py-1.5 px-1 rounded-xl bg-gradient-to-b from-purple-500 to-indigo-600 text-white font-black text-xs shadow-md active:scale-95 transition';
+        btnEnhLabel.textContent = `祝福強化 (+${w.enhance})`;
+        btnEnhCost.textContent = '耗 1 張祝福武捲';
+      }
+
+      // 5 瓶藥水帶渲染
+      const hpRatio = state.hp / stats.maxHp;
+      ['red', 'green', 'orange', 'brave', 'white'].forEach(key => {
+        const pDef = POTION_DEFS[key];
+        const unlocked = w.tier >= pDef.reqTier;
+        const count = state.potions[key] || 0;
+        const btn = document.getElementById(`btn-pot-${key}`);
+        const sub = document.getElementById(`pot-${key}-sub`);
+        const num = document.getElementById(`pot-${key}-num`);
+
+        num.textContent = count;
+
+        if (!unlocked) {
+          btn.className = 'relative rune-card rounded-xl py-1 px-1 text-center opacity-45';
+          sub.textContent = `🔒${WEAPON_TIERS[pDef.reqTier].label}`;
+          sub.className = 'text-[8px] text-slate-400 leading-none';
+          return;
+        }
+
+        if (key === 'green') {
+          if (state.hasteTurns > 0) {
+            btn.className = 'relative rune-card rounded-xl py-1 px-1 text-center border-2 border-emerald-400 bg-emerald-950/50 active:scale-95 transition';
+            sub.textContent = `剩${state.hasteTurns}回`;
+            sub.className = 'text-[8px] text-emerald-300 font-black leading-none';
+          } else if (state.greenExpiredAlert && count > 0) {
+            btn.className = 'relative rune-card rounded-xl py-1 px-1 text-center border-2 fx-sparkle-ready active:scale-95 transition';
+            sub.textContent = '✨藥效結束';
+            sub.className = 'text-[8px] text-yellow-300 font-black leading-none';
+          } else {
+            btn.className = 'relative rune-card rounded-xl py-1 px-1 text-center active:scale-95 transition hover:border-emerald-400/60';
+            sub.textContent = pDef.subText;
+            sub.className = 'text-[8px] text-slate-400 leading-none';
+          }
+        } else if (key === 'brave') {
+          if (state.braveTurns > 0) {
+            btn.className = 'relative rune-card rounded-xl py-1 px-1 text-center border-2 border-purple-400 bg-purple-950/50 active:scale-95 transition';
+            sub.textContent = `剩${state.braveTurns}回`;
+            sub.className = 'text-[8px] text-purple-300 font-black leading-none';
+          } else if (state.braveExpiredAlert && count > 0) {
+            btn.className = 'relative rune-card rounded-xl py-1 px-1 text-center border-2 fx-sparkle-ready active:scale-95 transition';
+            sub.textContent = '✨藥效結束';
+            sub.className = 'text-[8px] text-yellow-300 font-black leading-none';
+          } else {
+            btn.className = 'relative rune-card rounded-xl py-1 px-1 text-center active:scale-95 transition hover:border-purple-400/60';
+            sub.textContent = pDef.subText;
+            sub.className = 'text-[8px] text-slate-400 leading-none';
+          }
+        } else if (key === 'red') {
+          if (hpRatio <= 0.75) {
+            btn.className = 'relative rune-card rounded-xl py-1 px-1 text-center border-2 border-rose-400 bg-rose-950/45 animate-pulse active:scale-95 transition';
+            sub.textContent = '⚠️75%提示';
+            sub.className = 'text-[8px] text-rose-300 font-black leading-none';
+          } else {
+            btn.className = 'relative rune-card rounded-xl py-1 px-1 text-center active:scale-95 transition hover:border-rose-400/60';
+            sub.textContent = pDef.subText;
+            sub.className = 'text-[8px] text-slate-400 leading-none';
+          }
+        } else if (key === 'orange') {
+          if (hpRatio <= 0.50) {
+            btn.className = 'relative rune-card rounded-xl py-1 px-1 text-center border-2 border-amber-400 bg-amber-950/45 animate-pulse active:scale-95 transition';
+            sub.textContent = '⚠️50%提示';
+            sub.className = 'text-[8px] text-amber-300 font-black leading-none';
+          } else {
+            btn.className = 'relative rune-card rounded-xl py-1 px-1 text-center active:scale-95 transition hover:border-amber-400/60';
+            sub.textContent = pDef.subText;
+            sub.className = 'text-[8px] text-slate-400 leading-none';
+          }
+        } else if (key === 'white') {
+          if (hpRatio <= 0.35) {
+            btn.className = 'relative rune-card rounded-xl py-1 px-1 text-center border-2 border-cyan-300 bg-cyan-950/45 animate-pulse active:scale-95 transition';
+            sub.textContent = '🚨35%提示';
+            sub.className = 'text-[8px] text-cyan-200 font-black leading-none';
+          } else {
+            btn.className = 'relative rune-card rounded-xl py-1 px-1 text-center active:scale-95 transition hover:border-cyan-400/60';
+            sub.textContent = pDef.subText;
+            sub.className = 'text-[8px] text-slate-400 leading-none';
+          }
+        }
+      });
+
+      // 主動技能狀態與按鈕渲染
+      const statusText = document.getElementById('ui-active-skill-status');
+      if (state.holyTurns > 0) {
+        statusText.textContent = `✝️ 神聖武器加持中 (${state.holyTurns}回)`;
+      } else if (state.counterActive) {
+        statusText.textContent = '⚔️ 反擊屏障已張開！等待敵人攻擊！';
+      } else if (state.guardTurns > 0) {
+        statusText.textContent = `🛡️ 增幅防禦減傷45% (${state.guardTurns}回)`;
+      } else if (bossCard && bossCard.data.chargeProgress >= bossCard.data.chargeMax) {
+        statusText.textContent = '⚠️ 頭目滿蓄力！開反擊屏障或衝擊之暈！';
+      } else {
+        statusText.textContent = '日常連點 · 頭目見招拆招';
+      }
+
+      const hasBerserkOnTable = state.cards.some(c => c.flipped && !c.resolved && c.data && c.data.isBerserkUndead);
+      const skillConfigs = [
+        { key: 'holy',    reqTag: '一階終關', btnId: 'btn-skill-holy',    cdId: 'cd-skill-holy',    highlight: hasBerserkOnTable && state.holyTurns <= 0 },
+        { key: 'counter', reqTag: '二階終關', btnId: 'btn-skill-counter', cdId: 'cd-skill-counter', highlight: bossCard && bossCard.data.chargeProgress >= bossCard.data.chargeMax },
+        { key: 'guard',   reqTag: '三階終關', btnId: 'btn-skill-guard',   cdId: 'cd-skill-guard',   highlight: bossCard && bossCard.data.phase === 2 },
+        { key: 'stun',    reqTag: '四階終關', btnId: 'btn-skill-stun',    cdId: 'cd-skill-stun',    highlight: bossCard && bossCard.data.chargeProgress >= bossCard.data.chargeMax }
+      ];
+
+      skillConfigs.forEach(sc => {
+        const sk = state.skills[sc.key];
+        const btn = document.getElementById(sc.btnId);
+        const cdEl = document.getElementById(sc.cdId);
+
+        if (!sk.unlocked) {
+          btn.className = 'rounded-xl border border-slate-800 bg-slate-950/60 p-1 text-center opacity-50 flex flex-col items-center justify-between min-h-[46px]';
+          cdEl.textContent = sc.reqTag;
+          cdEl.className = 'text-slate-500';
+        } else if (sk.cd > 0) {
+          btn.className = 'rounded-xl border border-slate-700 bg-slate-900/90 p-1 text-center opacity-70 flex flex-col items-center justify-between min-h-[46px]';
+          cdEl.textContent = `CD ${sk.cd}`;
+          cdEl.className = 'text-rose-400';
+        } else {
+          btn.className = sc.highlight
+            ? 'rounded-xl border-2 border-amber-400 bg-amber-950/50 p-1 text-center animate-pulse flex flex-col items-center justify-between min-h-[46px] shadow-lg'
+            : 'rounded-xl border border-cyan-500/50 bg-slate-900 hover:bg-slate-800 p-1 text-center flex flex-col items-center justify-between min-h-[46px]';
+          cdEl.textContent = '就緒';
+          cdEl.className = 'text-emerald-400';
+        }
+      });
+
+      // 撤退自動補貨核取方塊、重新召喚按鈕與撤退按鈕
+      document.getElementById('chk-auto-restock').checked = !!state.autoRestockOnRetreat;
+
+      const unclearedMs = getNextUnclearedMilestone();
+      const showSummonBtn = (unclearedMs !== null) && state.bossRetreated && !bossCard;
+      const btnSummon = document.getElementById('btn-summon-boss');
+      btnSummon.classList.toggle('hidden', !showSummonBtn);
+      if (showSummonBtn) {
+        btnSummon.textContent = `⚔️ 挑戰${unclearedMs}%頭目`;
+      }
+
+      const btnRetreat = document.getElementById('btn-retreat');
+      const btnRetreatTxt = document.getElementById('btn-retreat-text');
+      if (isRetreatLockedByFinalBossFirstAttempt()) {
+        btnRetreat.className = 'px-2.5 py-1 rounded-lg bg-slate-900/80 border border-rose-500/50 text-rose-300 font-black text-[10px] opacity-85';
+        btnRetreatTxt.textContent = '🔒 終關首戰';
+      } else {
+        const isEmergency = state.hp < stats.maxHp * 0.3;
+        btnRetreat.className = 'px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-300 font-black text-[10px] active:scale-95 transition';
+        btnRetreatTxt.textContent = `🏃 撤退重整 (${isEmergency ? '免費' : state.gold >= 20 ? '20G' : '免費'})`;
+      }
+
+      renderTableCards();
+    }
+
+    // 渲染 3x3 九宮格卡牌
+    function renderTableCards() {
+      const grid = document.getElementById('cards-grid');
+
+      grid.innerHTML = state.cards.map((card, idx) => {
+        const d = card.data;
+        let frontCls = 'flip-front-monster';
+        let frontHtml = '';
+
+        if (card.flipped && d) {
+          if (d.kind === 'monster') {
+            const isBoss = d.isBoss;
+            const isBerserk = d.isBerserkUndead;
+            const isMaxCharge = isBoss && d.chargeProgress >= d.chargeMax;
+            frontCls = `${isBoss ? 'flip-front-boss' : isBerserk ? 'flip-front-berserk' : 'flip-front-monster'}`;
+            const hpPct = Math.max(0, Math.min(100, (d.hp / d.maxHp) * 100));
+
+            let badgeHtml = '';
+            if (isBoss) {
+              const firstTryTag = d.isFirstTryEligible ? ' · 1.5×首戰' : '';
+              badgeHtml = `<span class="text-[8px] font-black px-1 py-0.2 rounded ${d.phase === 2 ? 'bg-rose-500 text-white' : 'bg-amber-500 text-slate-950'} truncate max-w-full inline-block">👑${d.milestoneLabel}${firstTryTag}</span>`;
+            } else if (isBerserk) {
+              badgeHtml = `<span class="text-[8px] font-black px-1 py-0.2 rounded bg-sky-500 text-slate-950">💀爆走不死</span>`;
+            } else {
+              badgeHtml = `<span class="text-[8px] font-bold px-1 py-0.2 rounded bg-slate-800/90 text-slate-300">${WEAPON_TIERS[d.tier].label}野怪</span>`;
+            }
+
+            let subStatusHtml = '';
+            if (isBoss && !card.resolved) {
+              const stunTxt = d.stunTurns > 0 ? `⚡暈${d.stunTurns}回 ` : '';
+              const drTxt = (d.milestonePct === 100 && d.phase2Triggered) ? '🛡️減傷35% ' : '';
+              const preTxt = (d.hasPreemptive && !d.firstStrikeDone) ? '⚡先制 ' : '';
+              subStatusHtml = `<div class="text-[8px] font-black ${isMaxCharge ? 'text-rose-300 animate-pulse' : 'text-amber-300'} leading-none truncate">${stunTxt}${drTxt}${preTxt}💚+${d.regen} 蓄${d.chargeProgress}/${d.chargeMax}</div>`;
+            } else if (isBerserk && !card.resolved) {
+              subStatusHtml = state.holyTurns > 0
+                ? `<div class="text-[8px] font-black text-yellow-200 leading-none">✝️聖光破防</div>`
+                : `<div class="text-[8px] font-black text-sky-300 leading-none">🛡️免疫95%</div>`;
+            }
+
+            frontHtml = `
+              <div class="slash-overlay"></div>
+              <div class="h-full flex flex-col justify-between p-1.5 text-center ${card.resolved ? 'opacity-30' : 'cursor-pointer'}">
+                <div class="space-y-0.5">
+                  ${badgeHtml}
+                  <div class="text-base leading-none">${d.icon}</div>
+                  <div class="text-[10px] font-black ${isBoss ? 'text-amber-300' : isBerserk ? 'text-sky-200' : 'text-rose-200'} leading-tight truncate">${d.name}</div>
+                  ${subStatusHtml}
+                </div>
+
+                <div>
+                  <div class="flex justify-between text-[8px] font-mono font-bold text-slate-300 px-0.5">
+                    <span>攻${d.phase === 2 ? Math.round(d.atk * 1.3) : d.atk}</span>
+                    <span>${d.hp}/${d.maxHp}</span>
+                  </div>
+                  <div class="w-full h-1.5 bg-slate-950 rounded-full overflow-hidden border border-rose-900/80 my-0.5">
+                    <div class="h-full ${isBoss ? 'bg-amber-400' : isBerserk ? 'bg-sky-400' : 'bg-rose-500'} transition-all duration-150" style="width: ${hpPct}%"></div>
+                  </div>
+                  <div class="w-full py-0.5 rounded ${
+                    card.resolved
+                      ? 'bg-slate-800 text-slate-500'
+                      : isBoss
+                        ? 'bg-gradient-to-r from-amber-500 to-rose-600 text-white'
+                        : isBerserk
+                          ? 'bg-sky-600 text-white'
+                          : 'bg-rose-600 text-white'
+                  } font-black text-[9px] leading-tight">
+                    ${card.resolved ? '✓ 已討伐' : '⚔️ 攻擊'}
+                  </div>
+                </div>
+              </div>
+            `;
+          } else if (d.kind === 'chest') {
+            frontCls = 'flip-front-chest';
+            frontHtml = `
+              <div class="h-full flex flex-col justify-between p-1.5 text-center ${card.resolved ? 'opacity-30' : 'cursor-pointer'}">
+                <span class="text-[8px] font-black px-1 py-0.2 rounded bg-amber-500/25 text-amber-300">📦 寶箱事件</span>
+                <div class="text-xl leading-none">📦</div>
+                <div class="text-[10px] font-black text-amber-200 truncate">${d.name}</div>
+                <div class="w-full py-0.5 rounded ${card.resolved ? 'bg-slate-800 text-slate-500' : 'bg-amber-500 text-slate-950'} font-black text-[9px]">
+                  ${card.resolved ? '✓ 已開啟' : '✨ 開啟寶箱'}
+                </div>
+              </div>
+            `;
+          } else if (d.kind === 'event') {
+            frontCls = 'flip-front-event';
+            const tDef = CLASS_TRIALS.find(t => t.id === d.trialId);
+            const ownedTok = state.trials.tokens[tDef.tokenKey] || 0;
+            const ready = ownedTok >= tDef.reqTokens &&
+                          state.gold >= tDef.reqGold &&
+                          state.mats.crystal >= tDef.reqCrystal;
+
+            frontHtml = `
+              <div class="h-full flex flex-col justify-between p-1.5 text-center ${card.resolved ? 'opacity-30' : ''}">
+                <div>
+                  <span class="text-[8px] font-black px-1 py-0.2 rounded bg-sky-500/20 text-sky-300 truncate max-w-full inline-block">📜 15級試練</span>
+                  <div class="text-[10px] font-black text-sky-200 leading-tight truncate mt-0.5">${d.npc}</div>
+                  <div class="text-[8px] text-amber-300 font-bold truncate mt-0.5">${tDef.rewardLabel}</div>
+                </div>
+
+                ${card.resolved ? `
+                  <div class="text-[9px] text-slate-500 font-bold">✓ 已處理</div>
+                ` : `
+                  <button onclick="resolveTrialEvent(${idx}, event)" class="w-full py-1 rounded ${
+                    ready ? 'bg-emerald-500 text-slate-950 animate-pulse' : 'bg-sky-600 text-white'
+                  } font-black text-[9px] active:scale-95 leading-tight">
+                    ${ready ? '交付領護符！' : `信物 ${ownedTok}/${tDef.reqTokens}`}
+                  </button>
+                `}
+              </div>
+            `;
+          }
+        }
+
+        return `
+          <div class="flip-perspective h-full">
+            <div onclick="onCardClick(${idx})" class="flip-inner ${card.flipped ? 'is-flipped' : ''}">
+              <div class="flip-face flip-back flex flex-col items-center justify-center p-1 cursor-pointer active:scale-95 transition">
+                <div class="w-7 h-7 rounded-full border border-runegold/45 flex items-center justify-center text-amber-400/85 text-sm mb-1">
+                  ✦
+                </div>
+                <span class="text-[10px] font-black text-amber-300/85 tracking-wider">翻牌</span>
+              </div>
+
+              <div id="card-front-${idx}" class="flip-face ${frontCls}">
+                ${frontHtml}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /**
+     * ============================================================================
+     * 11. 鍵盤快捷鍵 (F5~F8) 與非阻塞 Toast 提示
+     * ============================================================================
+     */
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-box');
+      const div = document.createElement('div');
+      const styles = {
+        info:    'bg-slate-900/95 border-slate-700 text-slate-100',
+        success: 'bg-emerald-950/95 border-emerald-400/70 text-emerald-200',
+        warn:    'bg-amber-950/95 border-amber-400/70 text-amber-200',
+        purple:  'bg-purple-950/95 border-purple-400/80 text-purple-200',
+        danger:  'bg-rose-950/95 border-rose-500/80 text-rose-200'
+      };
+      div.className = `px-3 py-1.5 rounded-xl border text-xs font-extrabold shadow-xl backdrop-blur-md transition-all duration-300 ${styles[type] || styles.info}`;
+      div.textContent = msg;
+      box.appendChild(div);
+
+      setTimeout(() => {
+        div.style.opacity = '0';
+        div.style.transform = 'translateY(-6px)';
+        setTimeout(() => div.remove(), 280);
+      }, 2700);
+    }
+
+    window.addEventListener('keydown', function (e) {
+      if (e.key === 'F5') {
+        e.preventDefault();
+        castSkill('holy');
+      } else if (e.key === 'F6') {
+        e.preventDefault();
+        castSkill('counter');
+      } else if (e.key === 'F7') {
+        e.preventDefault();
+        castSkill('guard');
+      } else if (e.key === 'F8') {
+        e.preventDefault();
+        castSkill('stun');
+      }
+    });
+
+    window.onload = function () {
+      loadGame();
+      if (!state.cards || state.cards.length !== 9) {
+        dealNewRound(false);
+      }
+      renderAll();
+    };
+  </script>
+</body>
+</html>
